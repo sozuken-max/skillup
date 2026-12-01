@@ -13,24 +13,17 @@ steps:
     name: gcr.io/cloud-builders/docker
     args: ["push", "${_IMAGE}:${SHORT_SHA}"]
 
-  - id: deploy
-    name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
-    entrypoint: gcloud
-    args:
-      - run
-      - deploy
-      - ${_SERVICE}
-      - --image=${_IMAGE}:${SHORT_SHA}
-      - --region=${_REGION}
-      - --update-env-vars=APP_VERSION=${SHORT_SHA}
-
-  # Fails the build (and shows red in Cloud Build history) if the new revision isn't healthy.
-  - id: health-check
-    name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+  # One step on Google's gcloud builder, which is pre-loaded on Cloud Build machines (no large
+  # image download). Fails the build, shown red in Cloud Build history, if the new revision
+  # isn't healthy.
+  - id: deploy-and-check
+    name: gcr.io/cloud-builders/gcloud
     entrypoint: bash
     args:
       - -c
       - |
+        set -euo pipefail
+        gcloud run deploy ${_SERVICE} --image=${_IMAGE}:${SHORT_SHA} --region=${_REGION} --update-env-vars=APP_VERSION=${SHORT_SHA}
         url=$$(gcloud run services describe ${_SERVICE} --region=${_REGION} --format='value(status.url)')
         curl --fail --silent --show-error --retry 5 --retry-delay 3 --retry-all-errors "$$url/v2/healthz"
 
