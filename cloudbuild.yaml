@@ -1,0 +1,44 @@
+# Continuous deployment of v2 (ADR-0012). A Cloud Build trigger runs this on pushes to main that
+# change v2 files only (included files: app/**, Dockerfile, .dockerignore, pyproject.toml,
+# uv.lock, cloudbuild.yaml), so bq-model/ changes never deploy v2.
+#
+# It replaces only the image and APP_VERSION. Everything else set by the manual deploy in
+# docs/runbook.md stays as it is: the skillup-v2 service account, 0-3 instances, ENVIRONMENT.
+steps:
+  - id: build
+    name: gcr.io/cloud-builders/docker
+    args: ["build", "-t", "${_IMAGE}:${SHORT_SHA}", "."]
+
+  - id: push
+    name: gcr.io/cloud-builders/docker
+    args: ["push", "${_IMAGE}:${SHORT_SHA}"]
+
+  - id: deploy
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    entrypoint: gcloud
+    args:
+      - run
+      - deploy
+      - ${_SERVICE}
+      - --image=${_IMAGE}:${SHORT_SHA}
+      - --region=${_REGION}
+      - --update-env-vars=APP_VERSION=${SHORT_SHA}
+
+  # Fails the build (and shows red in Cloud Build history) if the new revision isn't healthy.
+  - id: health-check
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    entrypoint: bash
+    args:
+      - -c
+      - |
+        url=$$(gcloud run services describe ${_SERVICE} --region=${_REGION} --format='value(status.url)')
+        curl --fail --silent --show-error --retry 5 --retry-delay 3 --retry-all-errors "$$url/v2/healthz"
+
+substitutions:
+  _SERVICE: skillup-v2
+  _REGION: asia-southeast1
+  _IMAGE: ${_REGION}-docker.pkg.dev/${PROJECT_ID}/cloud-run-source-deploy/skillup-v2
+
+options:
+  logging: CLOUD_LOGGING_ONLY
+  dynamicSubstitutions: true
