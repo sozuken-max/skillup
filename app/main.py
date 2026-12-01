@@ -3,22 +3,53 @@ at skillup-3fc42.web.app/v2 without URL changes (ADR-0011)."""
 
 from __future__ import annotations
 
+from collections.abc import Awaitable, Callable, Mapping
 from pathlib import Path
 
-from fastapi import APIRouter, FastAPI, Response
+from fastapi import APIRouter, FastAPI, Request, Response
 from fastapi.responses import HTMLResponse, RedirectResponse
+from mcp.server.mcpserver import MCPServer
+from openai import AsyncOpenAI
 
 from app.core.config import Settings, load_settings
 from app.core.logging import configure_logging
+from app.mcp_servers import REGISTRY
+from app.modules.chat.api import ChatService, build_router
+from app.modules.chat.config import AgentConfig, ConfigError, load_agent_config
+from app.modules.chat.llm import Llm, OpenAiLlm
+from app.modules.chat.prompts import Prompts, load_prompts
+from app.modules.chat.ratelimit import RateLimiter
 
 PREFIX = "/v2"
 STATIC_DIR = Path(__file__).parent / "static"
 NO_STORE = {"Cache-Control": "no-store"}
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def create_app(
+    settings: Settings | None = None,
+    *,
+    llm: Llm | None = None,
+    agent_config: AgentConfig | None = None,
+    prompts: Prompts | None = None,
+    servers: Mapping[str, MCPServer] | None = None,
+) -> FastAPI:
+    """Build the app. Fails (and so the container fails to start) on invalid agent config.
+
+    `llm`, `agent_config`, `prompts` and `servers` are for tests; production reads them from
+    app/config/agent.yaml, app/prompts/chat/ and app/mcp_servers.
+    """
     settings = settings or load_settings()
+    # Before any MCP server is built: MCPServer only configures logging if none is set up yet.
     configure_logging()
+    config = agent_config or load_agent_config()
+    if servers is None:
+        unknown = [name for name in config.servers if name not in REGISTRY]
+        if unknown:
+            raise ConfigError(f"unknown MCP servers in agent config: {unknown}")
+        servers = {name: REGISTRY[name]() for name in config.servers}
+    if llm is None and settings.openai_api_key:
+        llm = OpenAiLlm(AsyncOpenAI(api_key=settings.openai_api_key), config.model)
+
     # No generated docs in deployed environments: nothing to expose yet, and less to keep public.
     show_docs = settings.environment in ("local", "ci")
     app = FastAPI(
@@ -28,31 +59,52 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         redoc_url=None,
         openapi_url=f"{PREFIX}/api/openapi.json" if show_docs else None,
     )
+
+    @app.middleware("http")
+    async def no_store_under_v2(  # pyright: ignore[reportUnusedFunction]
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        # API answers and pages are per request; never let a browser or CDN cache them, errors
+        # included (REQ-001 AC-12, ADR-0011).
+        response = await call_next(request)
+        if request.url.path.startswith(PREFIX):
+            response.headers.setdefault("Cache-Control", "no-store")
+        return response
+
     router = APIRouter(prefix=PREFIX)
 
     # Not /healthz: Cloud Run's front end intercepts that exact path (ADR-0011).
     @router.get("/healthz")
-    def healthz(response: Response) -> dict[str, str]:
-        response.headers.update(NO_STORE)
+    def healthz() -> dict[str, str]:  # pyright: ignore[reportUnusedFunction]
         return {"status": "ok", "version": settings.version}
 
     @router.get("/readyz")
-    def readyz(response: Response) -> dict[str, str]:
-        # No dependencies yet. Checks for BigQuery and OpenAI are added with REQ-001/REQ-002.
-        response.headers.update(NO_STORE)
+    def readyz() -> dict[str, str]:  # pyright: ignore[reportUnusedFunction]
+        # No external checks yet. BigQuery is checked here once REQ-002 adds it.
         return {"status": "ready"}
 
     @router.get("/", response_class=HTMLResponse)
-    def index() -> HTMLResponse:
+    def index() -> HTMLResponse:  # pyright: ignore[reportUnusedFunction]
         html = (STATIC_DIR / "index.html").read_text(encoding="utf-8")
         return HTMLResponse(html, headers=NO_STORE)
 
     app.include_router(router)
+    app.include_router(
+        build_router(
+            ChatService(
+                llm=llm,
+                config=config,
+                prompts=prompts or load_prompts(),
+                servers=servers,
+                rate_limiter=RateLimiter(config.runs_per_hour_per_ip),
+            )
+        )
+    )
 
     # Visitors to the bare run.app URL land on v2. Behind Firebase Hosting (phase 2) only /v2
     # paths reach this service, so this redirect never shadows v1's pages.
     @app.get("/", include_in_schema=False)
-    def root() -> RedirectResponse:
+    def root() -> RedirectResponse:  # pyright: ignore[reportUnusedFunction]
         return RedirectResponse(f"{PREFIX}/", status_code=307)
 
     return app

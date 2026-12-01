@@ -1,0 +1,195 @@
+"""The reasoning loop (REQ-001, ADR-0008).
+
+Ask the model; if it wants tools, run them through the MCP toolbox, give it the results as data
+and ask again; stop when it answers or a limit is reached. Every step is yielded as an event for
+the browser. Logs carry IDs and counts only, never message or answer text (ADR-0005).
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+import time
+from collections.abc import AsyncIterator, Callable
+from dataclasses import dataclass
+from typing import Any, cast
+
+from app.core.mcp import Toolbox, ToolOutcome
+from app.modules.chat.config import AgentConfig, Limits
+from app.modules.chat.llm import Llm, ToolCall
+from app.modules.chat.prompts import Prompts
+
+logger = logging.getLogger(__name__)
+
+GENERIC_ERROR = "Sorry, something went wrong on our side. Please try again."
+
+Event = dict[str, Any]
+
+
+class _LimitReached(Exception):
+    def __init__(self, limit: str) -> None:
+        self.limit = limit
+
+
+@dataclass
+class _Usage:
+    llm_calls: int = 0
+    tool_calls: int = 0
+    total_tokens: int = 0
+    cost_usd: float = 0.0
+
+
+async def run_agent(
+    *,
+    message: str,
+    history: list[dict[str, str]],
+    llm: Llm | None,
+    toolbox: Toolbox,
+    config: AgentConfig,
+    prompts: Prompts,
+    run_id: str,
+    clock: Callable[[], float] = time.monotonic,
+) -> AsyncIterator[Event]:
+    yield {"type": "run", "run_id": run_id}
+    try:
+        if llm is None:
+            raise RuntimeError("no LLM client: OPENAI_API_KEY is not set")
+        async for event in _loop(message, history, llm, toolbox, config, prompts, run_id, clock):
+            yield event
+    except _LimitReached as limit:
+        logger.info("run_limit", extra={"run_id": run_id, "limit": limit.limit})
+        yield _done(run_id, prompts.limit_reached, f"limit_{limit.limit}")
+    except Exception as error:
+        # Only the type: exception text can echo request content or credentials.
+        logger.error("run_failed", extra={"run_id": run_id, "error_type": type(error).__name__})
+        yield {"type": "error", "message": GENERIC_ERROR, "run_id": run_id}
+
+
+async def _loop(
+    message: str,
+    history: list[dict[str, str]],
+    llm: Llm,
+    toolbox: Toolbox,
+    config: AgentConfig,
+    prompts: Prompts,
+    run_id: str,
+    clock: Callable[[], float],
+) -> AsyncIterator[Event]:
+    limits = config.limits
+    started = clock()
+    usage = _Usage()
+    messages: list[dict[str, Any]] = [
+        {"role": "system", "content": prompts.system},
+        *history,
+        {"role": "user", "content": message},
+    ]
+    tools = toolbox.llm_tools()
+
+    def remaining() -> float:
+        left = limits.run_seconds - (clock() - started)
+        if left <= 0:
+            raise _LimitReached("run_seconds")
+        return left
+
+    while True:
+        if usage.llm_calls >= limits.llm_calls:
+            raise _LimitReached("llm_calls")
+        if usage.total_tokens >= limits.total_tokens:
+            raise _LimitReached("total_tokens")
+        if usage.cost_usd >= limits.cost_usd:
+            raise _LimitReached("cost_usd")
+
+        call_started = time.monotonic()
+        try:
+            async with asyncio.timeout(remaining()):
+                reply = await llm.complete(messages, tools, limits.max_output_tokens)
+        except TimeoutError:
+            raise _LimitReached("run_seconds") from None
+        cost = config.cost_usd(reply.input_tokens, reply.output_tokens)
+        usage.llm_calls += 1
+        usage.total_tokens += reply.input_tokens + reply.output_tokens
+        usage.cost_usd += cost
+        logger.info(
+            "llm_call",
+            extra={
+                "run_id": run_id,
+                "model": llm.model,
+                "input_tokens": reply.input_tokens,
+                "output_tokens": reply.output_tokens,
+                "latency_ms": round((time.monotonic() - call_started) * 1000),
+                "cost_usd": cost,
+            },
+        )
+
+        if not reply.tool_calls:
+            yield _done(run_id, reply.text, "answered")
+            return
+
+        messages.append(
+            {
+                "role": "assistant",
+                "content": reply.text or None,
+                "tool_calls": [
+                    {
+                        "id": call.id,
+                        "type": "function",
+                        "function": {"name": call.name, "arguments": call.arguments},
+                    }
+                    for call in reply.tool_calls
+                ],
+            }
+        )
+        for call in reply.tool_calls:
+            if usage.tool_calls >= limits.tool_calls:
+                raise _LimitReached("tool_calls")
+            time_left = remaining()
+            usage.tool_calls += 1
+            arguments = _parse_arguments(call)
+            shown = arguments if arguments is not None else call.arguments
+            yield {"type": "tool_call", "tool": call.name, "arguments": shown}
+            outcome = await _call_tool(toolbox, call, arguments, time_left, limits)
+            yield {
+                "type": "tool_result",
+                "tool": call.name,
+                "content": outcome.content,
+                "error": outcome.is_error,
+            }
+            messages.append(
+                {
+                    "role": "tool",
+                    "tool_call_id": call.id,
+                    "content": prompts.wrap_tool_result(call.name, outcome.content),
+                }
+            )
+
+
+def _parse_arguments(call: ToolCall) -> dict[str, Any] | None:
+    try:
+        parsed = json.loads(call.arguments or "{}")
+    except json.JSONDecodeError:
+        return None
+    return cast(dict[str, Any], parsed) if isinstance(parsed, dict) else None
+
+
+async def _call_tool(
+    toolbox: Toolbox,
+    call: ToolCall,
+    arguments: dict[str, Any] | None,
+    time_left: float,
+    limits: Limits,
+) -> ToolOutcome:
+    if arguments is None:
+        return ToolOutcome("Tool arguments must be a JSON object.", is_error=True)
+    timeout = min(limits.tool_timeout_seconds, time_left)
+    try:
+        async with asyncio.timeout(timeout):
+            return await toolbox.call(call.name, arguments)
+    except TimeoutError:
+        if timeout < limits.tool_timeout_seconds:
+            raise _LimitReached("run_seconds") from None
+        return ToolOutcome(f"The tool took longer than {timeout:g} seconds.", is_error=True)
+
+
+def _done(run_id: str, answer: str, end_reason: str) -> Event:
+    return {"type": "done", "run_id": run_id, "answer": answer, "end_reason": end_reason}

@@ -7,6 +7,9 @@ requires-python = ">=3.13,<3.14"
 # fastapi + uvicorn: the v2 web service (ADR-0011).
 dependencies = [
     "fastapi>=0.165.0",
+    "mcp>=2.3.0",
+    "openai>=3.61.0",
+    "pyyaml>=6.0.3",
     "uvicorn>=0.55.0",
 ]
 
@@ -15,6 +18,7 @@ dev = [
     "diff-cover>=10.6",
     "httpx2>=2.17.0",
     "pip-audit>=2.10",
+    "playwright>=1.65.2",
     "pyright>=1.1.414",
     "pytest>=9.1",
     "pytest-cov>=7.1",

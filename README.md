@@ -55,6 +55,8 @@ CLAUDE.md            rules for every session
 .github/             CI/CD workflows, PR and issue templates, CODEOWNERS
 docs/                requirements, ADRs, cost register, runbook
 app/                 the v2 FastAPI app (served under /v2)
+  prompts/chat/      Mya's prompts (plain Markdown; edit and merge to change her)
+  config/agent.yaml  Mya's model, limits and tools
 tests/               pytest
 evals/               LLM eval harness
 infra/               Terraform for Google Cloud (not used during the MVP, ADR-0012)
