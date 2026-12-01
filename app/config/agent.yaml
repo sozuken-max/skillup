@@ -16,5 +16,6 @@ limits:
 # Chat runs a client IP may start per hour, per Cloud Run instance.
 runs_per_hour_per_ip: 20
 
-# MCP servers whose tools Mya may use (names from app/mcp_servers). REQ-002 adds jobs_bq.
-servers: []
+# MCP servers whose tools Mya may use (names from app/mcp_servers).
+servers:
+  - jobs_bq  # read-only SQL on the jobs table (REQ-002)

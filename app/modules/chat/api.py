@@ -5,14 +5,13 @@ from __future__ import annotations
 import json
 import logging
 import uuid
-from collections.abc import AsyncIterator, Mapping
+from collections.abc import AsyncIterator, Callable, Mapping
 from dataclasses import dataclass
 
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse, Response, StreamingResponse
-from mcp.server.mcpserver import MCPServer
 
-from app.core.mcp import Toolbox
+from app.core.mcp import ServerLike, Toolbox
 from app.modules.chat.agent import GENERIC_ERROR, run_agent
 from app.modules.chat.config import AgentConfig
 from app.modules.chat.llm import Llm
@@ -30,7 +29,8 @@ class ChatService:
     llm: Llm | None
     config: AgentConfig
     prompts: Prompts
-    servers: Mapping[str, MCPServer]
+    # Factories: each run gets fresh server instances, so per-run limits start at zero.
+    servers: Mapping[str, Callable[[], ServerLike]]
     rate_limiter: RateLimiter
 
 
@@ -57,7 +57,8 @@ def build_router(service: ChatService) -> APIRouter:
 
 async def _stream(service: ChatService, body: ChatRequest, run_id: str) -> AsyncIterator[str]:
     try:
-        async with Toolbox.open(service.servers) as toolbox:
+        servers = {name: create() for name, create in service.servers.items()}
+        async with Toolbox.open(servers) as toolbox:
             async for event in run_agent(
                 message=body.message,
                 history=body.recent_history(),

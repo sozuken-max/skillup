@@ -10,10 +10,9 @@ from typing import Any
 
 import anyio
 import pytest
-from mcp.server.mcpserver import MCPServer
 
 from app.core.logging import JsonFormatter
-from app.core.mcp import Toolbox
+from app.core.mcp import ServerLike, Toolbox
 from app.modules.chat.agent import GENERIC_ERROR, run_agent
 from app.modules.chat.config import AgentConfig, load_agent_config
 from app.modules.chat.prompts import Prompts, load_prompts
@@ -36,7 +35,7 @@ def config_with(**limits: float) -> AgentConfig:
 
 async def run(
     llm: FakeLlm,
-    servers: Mapping[str, MCPServer] | None = None,
+    servers: Mapping[str, ServerLike] | None = None,
     config: AgentConfig | None = None,
     prompts: Prompts = PROMPTS,
     message: str = "hello",
