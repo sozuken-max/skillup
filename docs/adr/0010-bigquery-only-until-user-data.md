@@ -6,7 +6,7 @@
 
 ## Context
 ADR-0003 chose Neon Postgres with pgvector as the app database. The first requirements
-(REQ-001 to REQ-003) store no user accounts or CVs: they read the jobs table, store agent run
+(REQ-001 to REQ-004) store no user accounts or CVs: they read the jobs table, store agent run
 records and config versions, and search jobs by meaning. The jobs data is already in BigQuery,
 the service account and project already exist, and BigQuery now generates and maintains
 embeddings itself ("autonomous embedding generation", generally available in 2026) and searches
@@ -24,7 +24,7 @@ another secret and another region to keep aligned, for data that BigQuery handle
     `config_active` table. Instances check `config_active`'s last-modified time through the table
     metadata API, and read its row with the row-listing API only when it changed. Neither is
     billed as a query, so the 30-second refresh costs nothing.
-  - **Semantic job search** (REQ-003): a `job_search` table with listing ID, the text to embed and
+  - **Semantic job search** (REQ-004): a `job_search` table with listing ID, the text to embed and
     filter columns, filled from the jobs table by a scheduled `MERGE`, with an embedding column
     that BigQuery generates and keeps in sync. The live jobs table is not changed, because
     v1 (`bq-model`) reads its schema into its prompt (ADR-0011).
@@ -32,7 +32,7 @@ another secret and another region to keep aligned, for data that BigQuery handle
   requirement needs to store user accounts, CVs, or other relational data with transactions.
 - **Amends ADR-0006 for job listings only:** embeddings of job listings are generated inside
   BigQuery, not locally. Embeddings of CVs or other personal data are a separate decision. The
-  embedding model and its monthly cost cap are settled in REQ-003 and recorded in
+  embedding model and its monthly cost cap are settled in REQ-004 and recorded in
   `docs/cost.md`.
 - **Amends ADR-0005, until a store for user data exists:** uploaded CVs are kept only in the
   memory of the Cloud Run instance that received them, are never written to BigQuery, disk,
@@ -44,7 +44,7 @@ another secret and another region to keep aligned, for data that BigQuery handle
 - BigQuery bills each query for at least 10 MB per table read. Admin console pages and semantic
   searches are queries; the config refresh is not. At our traffic this stays far inside the free
   1 TB of queries per month. A semantic search without a vector index scans the whole embedding
-  column (about rows × dimensions × 8 bytes); REQ-003 sets when an index is required.
+  column (about rows × dimensions × 8 bytes); REQ-004 sets when an index is required.
 - Admin console pages take about 1-3 seconds per load instead of milliseconds.
 - There is no good local BigQuery: unit tests use a fake behind a small storage interface, and
   integration tests run against the staging dataset only in CI's eval or deploy jobs.

@@ -47,7 +47,7 @@ logs and traces carry IDs only.
 - A production prompt edit skips evals until it is exported and merged. Mitigation: a preview run
   before saving, a required reason, one-click revert, and the drift banner.
 - New dependency: `jinja2` (admin pages). Storage uses `google-cloud-bigquery`, already needed
-  by REQ-001.
+  by REQ-002.
 - Storage: at about 20 KB per run, 100 runs a day for 30 days is about 60 MB, well inside
   BigQuery's free 10 GB. Partition expiration deletes old runs, so there is no cleanup job.
 - The question text is now stored personal data: account deletion (ADR-0005) must cover it.
