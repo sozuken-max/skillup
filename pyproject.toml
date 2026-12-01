@@ -3,12 +3,17 @@ name = "skillup"
 version = "0.0.0"
 description = "SkillUp career portal backend"
 requires-python = ">=3.13,<3.14"
-# Runtime dependencies are added with the first requirement that needs them (see ADR-0001).
-dependencies = []
+# Runtime dependencies are added with the first requirement that needs them (ADR-0001, ADR-0008).
+# fastapi + uvicorn: the v2 web service (ADR-0011).
+dependencies = [
+    "fastapi>=0.165.0",
+    "uvicorn>=0.55.0",
+]
 
 [dependency-groups]
 dev = [
     "diff-cover>=10.6",
+    "httpx2>=2.17.0",
     "pip-audit>=2.10",
     "pyright>=1.1.414",
     "pytest>=9.1",
@@ -32,7 +37,7 @@ select = ["E", "F", "W", "I", "B", "UP", "SIM", "S", "PT", "RUF"]
 "tests/**" = ["S101"]
 
 [tool.pyright]
-include = ["scripts", "evals", "tests", ".claude/hooks"]
+include = ["app", "scripts", "evals", "tests", ".claude/hooks"]
 exclude = ["bq-model", "**/.venv"]
 pythonVersion = "3.13"
 typeCheckingMode = "strict"
@@ -43,7 +48,7 @@ pythonpath = ["."]
 addopts = "-ra --strict-markers"
 
 [tool.coverage.run]
-source = ["scripts", "evals"]
+source = ["app", "scripts", "evals"]
 branch = true
 
 [tool.coverage.report]
