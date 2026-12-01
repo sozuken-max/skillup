@@ -33,9 +33,9 @@ def test_default_config_has_the_required_limits() -> None:
     config = load_agent_config()
     limits = config.limits
     assert (limits.run_seconds, limits.llm_calls, limits.tool_calls) == (45, 6, 8)
-    assert (limits.total_tokens, limits.cost_usd) == (30_000, 0.02)
+    assert (limits.total_tokens, limits.cost_usd) == (30_000, 0.06)
     assert config.runs_per_hour_per_ip == 20
-    assert config.model in chat_config.MODEL_PRICES
+    assert all(option.model in chat_config.MODELS for option in config.models)
 
 
 @pytest.mark.parametrize(
@@ -46,7 +46,6 @@ def test_default_config_has_the_required_limits() -> None:
         ("tool_calls", 21),
         ("total_tokens", 100_001),
         ("cost_usd", 0.11),
-        ("max_output_tokens", 2_001),
         ("tool_timeout_seconds", 31),
         ("llm_calls", 0),
     ],
@@ -56,10 +55,16 @@ def test_limits_above_their_ceiling_fail(tmp_path: Path, key: str, value: object
         load_agent_config(write_config(tmp_path, **{key: value}))
 
 
-@pytest.mark.parametrize("model", ["gpt-4o-mini", "gpt-4o", "made-up-model-2025-01-01"])
-def test_model_must_be_an_allowlisted_dated_snapshot(tmp_path: Path, model: str) -> None:
-    with pytest.raises(ConfigError, match="model"):
-        load_agent_config(write_config(tmp_path, model=model))
+@pytest.mark.parametrize(
+    "model", ["gpt-4o-mini-2024-07-18", "gpt-5.6", "gpt-6.2-astra", "made-up-model"]
+)
+def test_model_must_be_an_allowlisted_snapshot(tmp_path: Path, model: str) -> None:
+    data = yaml.safe_load(chat_config.CONFIG_PATH.read_text())
+    data["models"][0]["model"] = model
+    path = tmp_path / "agent.yaml"
+    path.write_text(yaml.safe_dump(data))
+    with pytest.raises(ConfigError, match="model must be one of"):
+        load_agent_config(path)
 
 
 def test_unknown_keys_and_unreadable_files_fail(tmp_path: Path) -> None:

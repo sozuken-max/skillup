@@ -25,7 +25,9 @@ class LlmReply:
     text: str
     tool_calls: tuple[ToolCall, ...]
     input_tokens: int
-    output_tokens: int
+    output_tokens: int  # includes reasoning tokens
+    cached_input_tokens: int = 0  # part of input_tokens served from OpenAI's prompt cache
+    reasoning_tokens: int = 0  # part of output_tokens spent reasoning
 
 
 @dataclass(frozen=True)
@@ -44,9 +46,10 @@ class Llm(Protocol):
 class OpenAiLlm:
     """Streamed Chat Completions with function calling. `client` is an `openai.AsyncOpenAI`."""
 
-    def __init__(self, client: Any, model: str) -> None:
+    def __init__(self, client: Any, model: str, reasoning_effort: str | None = None) -> None:
         self._client = client
         self.model = model
+        self.reasoning_effort = reasoning_effort
 
     async def stream(
         self, messages: list[dict[str, Any]], tools: list[dict[str, Any]], max_output_tokens: int
@@ -61,14 +64,20 @@ class OpenAiLlm:
         }
         if tools:
             request["tools"] = tools
+        if self.reasoning_effort is not None:
+            request["reasoning_effort"] = self.reasoning_effort
         chunks = await self._client.chat.completions.create(**request)
         text: list[str] = []
         calls: dict[int, dict[str, str]] = {}
-        input_tokens = output_tokens = 0
+        input_tokens = output_tokens = cached_tokens = reasoning_tokens = 0
         async for chunk in chunks:
             if chunk.usage:
                 input_tokens = chunk.usage.prompt_tokens
                 output_tokens = chunk.usage.completion_tokens
+                prompt_details = getattr(chunk.usage, "prompt_tokens_details", None)
+                output_details = getattr(chunk.usage, "completion_tokens_details", None)
+                cached_tokens = int(getattr(prompt_details, "cached_tokens", 0) or 0)
+                reasoning_tokens = int(getattr(output_details, "reasoning_tokens", 0) or 0)
             for choice in chunk.choices:
                 delta = choice.delta
                 if delta.content:
@@ -88,4 +97,6 @@ class OpenAiLlm:
             tool_calls=tuple(ToolCall(**calls[i]) for i in sorted(calls) if calls[i]["name"]),
             input_tokens=input_tokens,
             output_tokens=output_tokens,
+            cached_input_tokens=cached_tokens,
+            reasoning_tokens=reasoning_tokens,
         )

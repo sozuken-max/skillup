@@ -1,16 +1,37 @@
-# Mya's agent settings (REQ-001). Edit and deploy to change them; no code change needed.
-# Each value has a hard ceiling in app/modules/chat/config.py; startup fails if one is exceeded.
+# Mya's agent settings (REQ-001, REQ-006). Edit and deploy to change them; no code change needed.
+# Ceilings and the model allowlist are in app/modules/chat/config.py; startup fails if broken.
 
-# Must be a dated snapshot from MODEL_PRICES in app/modules/chat/config.py.
-model: gpt-4o-mini-2024-07-18
+# Model options users can pick in the page (ADR-0013). Exactly one is the default.
+# `model` must be in the allowlist (pinned snapshot IDs, at most $10 per 1M output tokens).
+# `max_output_tokens` includes the model's reasoning tokens (ceiling 8000).
+models:
+  - id: fast
+    label: Fast
+    description: GPT-6 Luna. Quick answers at the lowest cost.
+    model: gpt-6-luna
+    reasoning_effort: none   # GPT-6 Luna only calls tools with reasoning off here
+    max_output_tokens: 800
+    default: true
+  - id: reasoning
+    label: Reasoning
+    description: GPT-5.6 Luna. Thinks through the query before answering.
+    model: gpt-5.6-luna
+    reasoning_effort: medium
+    max_output_tokens: 4000
+  - id: deep
+    label: Deep reasoning
+    description: GPT-6.2 Sol. Best for multi-step questions. Slower and costs more.
+    model: gpt-6.2-sol
+    reasoning_effort: low
+    max_output_tokens: 6000
 
+# Shared by every option.
 limits:
   run_seconds: 45          # whole run, start to answer (ceiling 55; Firebase Hosting cuts at 60)
   llm_calls: 6             # model calls per run (ceiling 12)
   tool_calls: 8            # tool calls per run (ceiling 20)
   total_tokens: 30000      # input + output tokens per run (ceiling 100000)
-  cost_usd: 0.02           # estimated model cost per run (ceiling 0.10)
-  max_output_tokens: 800   # per model call (ceiling 2000)
+  cost_usd: 0.06           # estimated model cost per run (ceiling 0.10)
   tool_timeout_seconds: 20 # per tool call (ceiling 30)
 
 # Chat runs a client IP may start per hour, per Cloud Run instance.

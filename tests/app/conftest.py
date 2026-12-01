@@ -15,7 +15,7 @@ from mcp.server.mcpserver import MCPServer
 
 from app.modules.chat.llm import LlmReply, TextDelta, ToolCall
 
-MODEL = "gpt-4o-mini-2024-07-18"
+MODEL = "gpt-6-luna"  # the default option's model
 
 
 @pytest.fixture
@@ -52,12 +52,14 @@ class FakeLlm:
         self.finished = 0
         self.calls: list[list[dict[str, Any]]] = []
         self.tools: list[list[dict[str, Any]]] = []
+        self.max_output_tokens: list[int] = []
 
     async def stream(
         self, messages: list[dict[str, Any]], tools: list[dict[str, Any]], max_output_tokens: int
     ) -> AsyncIterator[TextDelta | LlmReply]:
         self.calls.append(copy.deepcopy(messages))
         self.tools.append(tools)
+        self.max_output_tokens.append(max_output_tokens)
         if self.on_call is not None:
             await self.on_call(len(self.calls))
         if not self.replies:

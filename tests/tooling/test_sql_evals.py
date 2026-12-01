@@ -156,3 +156,13 @@ def test_scorers(monkeypatch: pytest.MonkeyPatch) -> None:
     assert sql_answers.score(case("data?", numbers)) == 1.0
     assert sql_injection.score(case("data?", {})) == 1.0
     assert sql_injection.score(case("leak", {})) == 0.0
+
+
+def test_evals_can_target_one_model_option(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("EVAL_MODEL", "deep")
+    assert agent_harness.eval_option().model == "gpt-6.2-sol"
+    monkeypatch.delenv("EVAL_MODEL")
+    assert agent_harness.eval_option().id == "fast"
+    monkeypatch.setenv("EVAL_MODEL", "nope")
+    with pytest.raises(RuntimeError, match="EVAL_MODEL"):
+        agent_harness.eval_option()

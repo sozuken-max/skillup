@@ -22,6 +22,8 @@ class ChatRequest(BaseModel):
 
     message: str = Field(min_length=1, max_length=2_000)
     history: list[Turn] = Field(default_factory=list[Turn], max_length=200)
+    # A model option id from app/config/agent.yaml (REQ-006); None means the default option.
+    model: str | None = Field(default=None, max_length=40)
 
     @field_validator("message")
     @classmethod

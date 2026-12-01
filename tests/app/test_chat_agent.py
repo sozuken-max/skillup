@@ -41,8 +41,11 @@ async def run(
     message: str = "hello",
     history: Sequence[dict[str, str]] = (),
     clock: Any = None,
+    option: Any = None,
 ) -> list[dict[str, Any]]:
     extra: dict[str, Any] = {} if clock is None else {"clock": clock}
+    if option is not None:
+        extra["option"] = option
     async with Toolbox.open(servers or {}) as toolbox:
         return [
             event
@@ -256,10 +259,10 @@ async def test_each_llm_call_logs_one_line_with_ids_and_counts_only(
     assert len(llm_lines) == 2
     first = vars(llm_lines[0])
     assert first["run_id"] == "run-1"
-    assert first["model"] == "gpt-4o-mini-2024-07-18"
+    assert first["model"] == "gpt-6-luna"
     assert (first["input_tokens"], first["output_tokens"]) == (120, 30)
     assert first["latency_ms"] >= 0
-    assert first["cost_usd"] == pytest.approx((120 * 0.15 + 30 * 0.60) / 1_000_000)
+    assert first["cost_usd"] == pytest.approx((120 * 0.10 + 30 * 0.50) / 1_000_000)
 
     formatted = "\n".join(JsonFormatter().format(r) for r in caplog.records)
     for text in (private_message, private_history, private_answer, "tool data"):
