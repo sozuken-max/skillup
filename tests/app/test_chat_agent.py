@@ -10,13 +10,13 @@ from typing import Any
 
 import anyio
 import pytest
+from mcp.server.mcpserver import MCPServer
+
+from app.core.logging import JsonFormatter
 from app.core.mcp import Toolbox
 from app.modules.chat.agent import GENERIC_ERROR, run_agent
 from app.modules.chat.config import AgentConfig, load_agent_config
 from app.modules.chat.prompts import Prompts, load_prompts
-from mcp.server.mcpserver import MCPServer
-
-from app.core.logging import JsonFormatter
 from tests.app.conftest import FakeLlm, answer, call_tools, echo_server
 
 pytestmark = pytest.mark.anyio

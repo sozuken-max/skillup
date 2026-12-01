@@ -7,8 +7,9 @@ from collections.abc import Awaitable, Callable
 from typing import Any
 
 import pytest
-from app.modules.chat.llm import LlmReply, ToolCall
 from mcp.server.mcpserver import MCPServer
+
+from app.modules.chat.llm import LlmReply, ToolCall
 
 MODEL = "gpt-4o-mini-2024-07-18"
 

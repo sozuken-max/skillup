@@ -6,11 +6,11 @@ from pathlib import Path
 
 import pytest
 import yaml
-from app.modules.chat import config as chat_config
-from app.modules.chat.config import ConfigError, load_agent_config
 
 from app.core.config import Settings
 from app.main import create_app
+from app.modules.chat import config as chat_config
+from app.modules.chat.config import ConfigError, load_agent_config
 
 pytestmark = pytest.mark.req("REQ-001.AC-8")
 

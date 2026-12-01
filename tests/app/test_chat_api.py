@@ -6,12 +6,12 @@ import json
 from typing import Any
 
 import pytest
-from app.modules.chat.agent import GENERIC_ERROR
-from app.modules.chat.config import load_agent_config
 from fastapi.testclient import TestClient
 
 from app.core.config import Settings
 from app.main import create_app
+from app.modules.chat.agent import GENERIC_ERROR
+from app.modules.chat.config import load_agent_config
 from tests.app.conftest import FakeLlm, answer, call_tools, echo_server
 
 SETTINGS = Settings(environment="ci", version="t")
