@@ -14,6 +14,7 @@ take the next number, open a PR. Small, reversible choices don't need an ADR.
 | [0007](0007-free-at-idle.md) | Free at idle: scale-to-zero only, cost guardrails in CI | Proposed |
 | [0008](0008-agent-over-mcp-tools.md) | Chat agent reaches data only through MCP tool servers, in-process first | Proposed |
 | [0009](0009-agent-config-and-run-records.md) | Prompts and limits as files with versioned production overrides; stored agent runs; admin console | Proposed |
+| [0010](0010-bigquery-only-until-user-data.md) | BigQuery is the only data store until user data; Neon deferred; CVs in memory only | Proposed |
 
 **Open decisions** (take an ADR when the first requirement needs them):
 - Where job and course data come from: job board APIs, partner feeds or scraping (check each

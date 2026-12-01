@@ -59,7 +59,8 @@ bq-model/            live BigQuery query service (separate deploy, do not touch)
 
 ## One-time setup still needed (owner)
 - Google Cloud: follow [`infra/README.md`](infra/README.md) (state bucket, `terraform apply`,
-  secret values, GitHub Actions variables). Create the free Neon project.
+  secret values, GitHub Actions variables). Neon is deferred until user data is stored
+  ([ADR-0010](docs/adr/0010-bigquery-only-until-user-data.md)).
 - GitHub → Settings:
   - Branch ruleset on `main`: require PRs, 1 approval, code owner review, and the `checks` and
     `infra` status checks; block force pushes.

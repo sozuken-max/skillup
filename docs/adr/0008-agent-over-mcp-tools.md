@@ -41,7 +41,8 @@ guard is a keyword list with no bytes cap, which conflicts with ADR-0007.
     `run_readonly_sql` (parsed with sqlglot, single SELECT, allowed table only, dry run,
     `maximum_bytes_billed`), and the schema plus column notes as a resource. The column notes
     are copied from `bq-model/schema_glossary.py`, not imported.
-  - `jobs_semantic` (REQ-003): semantic job search once the vector store exists.
+  - `jobs_semantic` (REQ-003): semantic job search with BigQuery's `AI.SEARCH` over embeddings
+    that BigQuery generates and keeps in sync (ADR-0010).
   - Later, each with its own requirement: `web` (search and fetch), `app_db` (courses, skills,
     user profile).
 - **Frontend contract:** the chat endpoint streams the same newline-delimited JSON `stage`

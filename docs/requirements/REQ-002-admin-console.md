@@ -18,7 +18,7 @@ and limits on production safely, with history and undo (ADR-0009).
 - **AC-3**: Every run stores its steps in order. An LLM step holds the messages sent, the response text and tool calls, tokens, latency and cost. A tool step holds server, tool, arguments, the result as given to the model, the full row count, any SQL run with its bytes processed, duration and error.
 - **AC-4**: `/admin/runs` lists runs newest first, 50 per page, filterable by date range, end reason, user ID and tool used, showing time, user ID, end reason, steps, tokens, cost and the first 80 characters of the question.
 - **AC-5**: `/admin/runs/{run_id}` shows every step in order with its timing, tokens and cost, and each tool step's arguments, SQL and returned rows (expandable). It links to the config version the run used.
-- **AC-6**: A daily job deletes run records and steps older than 30 days. Deleting a user's account deletes their run records.
+- **AC-6**: The run and step tables are partitioned by day with a partition expiration of 30 days, so records older than 30 days are deleted automatically. Deleting a user's account deletes their run records, including runs from the last few minutes.
 - **AC-7**: `/admin/config` shows each editable item (system prompt and fixed messages, each tool description, each limit, the model, each server and tool on/off) with its file default, its active value and whether they differ.
 - **AC-8**: Saving changes creates a new immutable config version with author, time, a required reason (at least 10 characters) and only the changed keys. New runs on every instance use it within 60 seconds. A run already in progress keeps the version it started with.
 - **AC-9**: A limit outside its range (minimum 1, maximum the ceiling in code), a model not in the allowlist, an unknown key or a prompt over 20,000 characters is rejected with 422 and nothing is saved.
@@ -29,8 +29,8 @@ and limits on production safely, with history and undo (ADR-0009).
 
 ## Personal data
 Run records hold the user's question, the conversation sent to the model and the answers, which
-may contain personal data the user typed. Stored in Neon Postgres (one region, ADR-0005), readable
-only by admins, kept 30 days, deleted by the daily job or with the user's account. Never written to
+may contain personal data the user typed. Stored in BigQuery (one region, ADR-0005 and ADR-0010),
+readable only by admins, kept 30 days, deleted by partition expiration or with the user's account. Never written to
 logs or Cloud Trace. CV text is never stored in run records (ADR-0009). Config versions store the
 author's internal user ID, not their email.
 
