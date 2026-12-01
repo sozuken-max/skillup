@@ -1,7 +1,7 @@
 ---
 id: REQ-001
 title: v2 chat MVP - chat page, streaming API and reasoning loop
-status: draft        # draft | approved | deprecated
+status: approved        # draft | approved | deprecated
 owner: "@sozuken-max"
 issue: 0             # GitHub issue number that tracks the work
 ---
