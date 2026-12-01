@@ -1,0 +1,36 @@
+name: Image
+
+# Builds the v2 image and checks that it starts, without pushing or deploying anything.
+# Catches a broken Dockerfile before merge; deploy.yml builds and deploys from main.
+on:
+  push:
+    branches-ignore: [main]
+    paths: ["app/**", "Dockerfile", ".dockerignore", "pyproject.toml", "uv.lock"]
+  pull_request:
+    paths: ["app/**", "Dockerfile", ".dockerignore", "pyproject.toml", "uv.lock"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: image-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build image
+        run: docker build -t skillup-v2:check .
+      - name: Start it and check /v2/healthz
+        run: |
+          docker run -d --name v2 -e ENVIRONMENT=ci -e APP_VERSION=${{ github.sha }} \
+            -e PORT=8080 -p 8080:8080 skillup-v2:check
+          curl --fail --silent --show-error --retry 10 --retry-delay 1 --retry-all-errors \
+            http://localhost:8080/v2/healthz
+          curl --fail --silent --show-error -o /dev/null http://localhost:8080/v2/
+          docker logs v2
+      - name: Image size
+        run: docker images skillup-v2:check --format '{{.Repository}}:{{.Tag}} {{.Size}}'
