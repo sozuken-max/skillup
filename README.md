@@ -53,23 +53,27 @@ CLAUDE.md            rules for every session
 .claude/             shared Claude Code settings, hooks, skills, reviewer agent
 .github/             CI/CD workflows, PR and issue templates, CODEOWNERS
 docs/                requirements, ADRs, cost register, runbook
-app/                 the FastAPI app (empty until the first requirement)
+app/                 the v2 FastAPI app (served under /v2)
 tests/               pytest
 evals/               LLM eval harness
-infra/               Terraform for Google Cloud (see infra/README.md)
+infra/               Terraform for Google Cloud (not used during the MVP, ADR-0012)
 scripts/             CI checks
 bq-model/            live BigQuery query service (separate deploy, do not touch)
 ```
 
 ## One-time setup still needed (owner)
-- Google Cloud: follow [`infra/README.md`](infra/README.md) (state bucket, `terraform apply`,
-  secret values, GitHub Actions variables). Neon is deferred until user data is stored
-  ([ADR-0010](docs/adr/0010-bigquery-only-until-user-data.md)).
+- Google Cloud: follow **"Deploy v2 (manual, MVP)"** in [`docs/runbook.md`](docs/runbook.md):
+  one read-only service account, a budget alert and the BigQuery daily quota, then one deploy
+  command. No Terraform for the MVP ([ADR-0012](docs/adr/0012-manual-deploy-for-mvp.md)); Neon is
+  deferred until user data is stored ([ADR-0010](docs/adr/0010-bigquery-only-until-user-data.md)).
 - GitHub → Settings:
   - Branch ruleset on `main`: require PRs, 1 approval, code owner review, and the `checks` and
     `infra` status checks; block force pushes.
-  - Environments: `staging`, and `prod` with you as required reviewer.
-  - Secrets: `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`) and `OPENAI_API_KEY`.
+  - Secrets: `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`) and `OPENAI_API_KEY` (for evals).
   - Labels: `run-evals`, `claude-review`, `bq-model-change`, `work-item`.
   - Install the Claude GitHub App (`/install-github-app` in Claude Code).
 - OpenAI: set a $5 hard monthly limit and a $3 alert on the project.
+
+**Later, when deploys should be automatic:** apply `infra/` ([`infra/README.md`](infra/README.md)),
+set the GitHub Actions variables and a `prod` environment with you as required reviewer, and
+switch `.github/workflows/deploy.yml` back to deploying on merge.

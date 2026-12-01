@@ -1,5 +1,8 @@
 # infra/
 
+> **Not used during the MVP.** v2 is deployed by hand (`docs/runbook.md`, ADR-0012). Follow
+> this only when switching on the automated pipeline. The Neon steps are deferred (ADR-0010).
+
 Terraform for the Google Cloud side of SkillUp. Everything here is free at idle (ADR-0007),
 and CI checks that with `scripts/check_cost_guardrails.py`. Changes need the owner's review.
 
