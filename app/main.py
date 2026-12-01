@@ -6,7 +6,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from fastapi import APIRouter, FastAPI, Response
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, RedirectResponse
 
 from app.core.config import Settings, load_settings
 from app.core.logging import configure_logging
@@ -48,6 +48,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return HTMLResponse(html, headers=NO_STORE)
 
     app.include_router(router)
+
+    # Visitors to the bare run.app URL land on v2. Behind Firebase Hosting (phase 2) only /v2
+    # paths reach this service, so this redirect never shadows v1's pages.
+    @app.get("/", include_in_schema=False)
+    def root() -> RedirectResponse:
+        return RedirectResponse(f"{PREFIX}/", status_code=307)
+
     return app
 
 

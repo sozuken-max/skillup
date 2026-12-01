@@ -40,9 +40,21 @@ def test_index_serves_the_v2_page(client: TestClient) -> None:
     assert "SkillUp v2" in response.text
 
 
-@pytest.mark.parametrize("path", ["/", "/healthz", "/readyz"])
+@pytest.mark.parametrize("path", ["/healthz", "/readyz", "/api/chat"])
 def test_nothing_is_served_outside_v2(client: TestClient, path: str) -> None:
     assert client.get(path).status_code == 404
+
+
+def test_root_redirects_to_v2(client: TestClient) -> None:
+    response = client.get("/", follow_redirects=False)
+    assert response.status_code == 307
+    assert response.headers["location"] == "/v2/"
+
+
+def test_v2_without_trailing_slash_reaches_the_page(client: TestClient) -> None:
+    response = client.get("/v2")
+    assert response.status_code == 200
+    assert "SkillUp v2" in response.text
 
 
 def test_docs_only_outside_deployed_environments() -> None:
