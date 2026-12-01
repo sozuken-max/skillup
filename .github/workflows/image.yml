@@ -5,9 +5,9 @@ name: Image
 on:
   push:
     branches-ignore: [main]
-    paths: ["app/**", "Dockerfile", ".dockerignore", "pyproject.toml", "uv.lock"]
+    paths: ["app/**", "Dockerfile", ".dockerignore", "pyproject.toml", "uv.lock", ".github/workflows/image.yml"]
   pull_request:
-    paths: ["app/**", "Dockerfile", ".dockerignore", "pyproject.toml", "uv.lock"]
+    paths: ["app/**", "Dockerfile", ".dockerignore", "pyproject.toml", "uv.lock", ".github/workflows/image.yml"]
   workflow_dispatch:
 
 permissions:
