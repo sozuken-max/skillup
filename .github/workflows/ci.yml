@@ -94,6 +94,28 @@ jobs:
             coverage.xml
           if-no-files-found: ignore
 
+  openai:
+    # Checks the OPENAI_API_KEY secret works by listing models: no tokens are used, ever.
+    # Real model calls in CI happen only on request (ai-review and run-evals labels).
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - name: OpenAI connection check (0 tokens)
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: |
+          if [ -z "$OPENAI_API_KEY" ]; then
+            echo "::warning::OPENAI_API_KEY repository secret is not set; skipping."
+            exit 0
+          fi
+          code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 \
+            -H "Authorization: Bearer $OPENAI_API_KEY" https://api.openai.com/v1/models)
+          if [ "$code" != "200" ]; then
+            echo "::error::OpenAI connection check failed with HTTP $code (401 means the key is wrong or revoked)."
+            exit 1
+          fi
+          echo "OpenAI key works (HTTP 200)."
+
   infra:
     runs-on: ubuntu-latest
     defaults:

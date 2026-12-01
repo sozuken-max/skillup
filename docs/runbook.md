@@ -1,12 +1,58 @@
 # Runbook
 
+## Deploy v2 (manual, MVP)
+v2 is deployed by hand from Cloud Shell until the automated pipeline is switched on (ADR-0012).
+Project `skillup-506706`; jobs table `skillup-506706:databricks_mcf_jobs.mcf_jobs` (the same
+table v1's `bq-model` reads).
+
+**Once: set up**
+```bash
+export PROJECT=skillup-506706 REGION=asia-southeast1
+export SA=skillup-v2@$PROJECT.iam.gserviceaccount.com
+export JOBS_TABLE=skillup-506706:databricks_mcf_jobs.mcf_jobs
+gcloud config set project $PROJECT
+
+# The only identity v2 runs as: may run queries, may read the jobs table, nothing else.
+gcloud iam service-accounts create skillup-v2 --display-name "SkillUp v2 (read-only)"
+gcloud projects add-iam-policy-binding $PROJECT --member serviceAccount:$SA \
+  --role roles/bigquery.jobUser --condition None
+bq add-iam-policy-binding --member serviceAccount:$SA --role roles/bigquery.dataViewer \
+  $JOBS_TABLE
+```
+Also once, in the console:
+- **Billing → Budgets & alerts:** a monthly budget with email alerts (for example $1 and $5).
+- **IAM & Admin → Quotas:** BigQuery API, "Query usage per day", set to 30 GB (shared with v1).
+- **Artifact Registry → `cloud-run-source-deploy`** (exists after the first deploy): add a
+  cleanup policy that keeps the 5 newest images, so storage stays inside the free 0.5 GB.
+
+The OpenAI key already exists in Secret Manager as `openai-api-key` (v1 uses it). When REQ-001
+needs it, let v2 read it and pass it in:
+```bash
+gcloud secrets add-iam-policy-binding openai-api-key --member serviceAccount:$SA \
+  --role roles/secretmanager.secretAccessor
+# then add to the deploy command: --set-secrets OPENAI_API_KEY=openai-api-key:latest
+```
+
+**Each deploy** (from an up-to-date checkout of `main` whose CI and `Image` checks are green)
+```bash
+export PROJECT=skillup-506706 REGION=asia-southeast1
+export SA=skillup-v2@$PROJECT.iam.gserviceaccount.com
+git pull
+gcloud run deploy skillup-v2 --source . --region $REGION --service-account $SA \
+  --min-instances 0 --max-instances 3 --cpu 1 --memory 512Mi --allow-unauthenticated \
+  --set-env-vars ENVIRONMENT=prod,APP_VERSION=$(git rev-parse --short HEAD)
+curl --fail "$(gcloud run services describe skillup-v2 --region $REGION \
+  --format 'value(status.url)')/v2/healthz"
+```
+The health check prints `{"status":"ok","version":"<commit>"}` with the commit you deployed.
+
 ## Roll back a bad deploy
 Cloud Run keeps earlier revisions. Send all traffic back to the previous one:
 ```
-gcloud run revisions list --service skillup-api-prod --region $REGION
-gcloud run services update-traffic skillup-api-prod --region $REGION --to-revisions <REVISION>=100
+gcloud run revisions list --service skillup-v2 --region $REGION
+gcloud run services update-traffic skillup-v2 --region $REGION --to-revisions <REVISION>=100
 ```
-Then revert the PR on `main` so the next deploy doesn't bring it back.
+Then revert the change on `main` so the next deploy doesn't bring it back.
 
 ## Restore the database
 Neon's free plan keeps 6 hours of history.
@@ -23,7 +69,7 @@ the migration, and redeploy.
 ## Rotate a secret
 ```
 printf '%s' "$NEW_VALUE" | gcloud secrets versions add <SECRET> --data-file=-
-gcloud run services update skillup-api-prod --region $REGION --update-secrets <ENV>=<SECRET>:latest
+gcloud run services update skillup-v2-prod --region $REGION --update-secrets <ENV>=<SECRET>:latest
 gcloud secrets versions destroy <OLD_VERSION> --secret <SECRET>
 ```
 Destroy old versions: only 6 active versions are free. For the OpenAI key, also revoke the old
