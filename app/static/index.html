@@ -7,69 +7,271 @@
   <!-- No favicon request: this page only ever talks to /v2/ (REQ-001 AC-14). -->
   <link rel="icon" href="data:,">
   <style>
-    :root { color-scheme: light dark; --bg: #f6f7f9; --panel: #ffffff; --ink: #14171c;
-      --mute: #5c6370; --line: #dde1e7; --accent: #e8590c; --user: #14171c; --user-ink: #ffffff;
-      --err: #b42318; --err-bg: #fdecea; }
+    :root { color-scheme: light dark;
+      --bg: #f5f7f8; --panel: #ffffff; --side: #fbfcfc; --ink: #0f1b2d; --mute: #5f6b7a;
+      --faint: #8a95a3; --line: #e3e8ec; --accent: #0d7a6b; --accent-soft: #e3f3ef;
+      --user: #0f1b2d; --user-ink: #ffffff; --err: #b42318; --err-bg: #fdecea;
+      --shadow: 0 1px 2px rgba(15, 27, 45, .04), 0 8px 24px rgba(15, 27, 45, .06); }
     @media (prefers-color-scheme: dark) {
-      :root { --bg: #111317; --panel: #1a1d23; --ink: #eceef2; --mute: #a0a7b4; --line: #2d323b;
-        --user: #eceef2; --user-ink: #111317; --err: #ff8a7a; --err-bg: #3a1f1c; }
+      :root { --bg: #0e1216; --panel: #151a20; --side: #12171c; --ink: #e8edf2; --mute: #9aa6b4;
+        --faint: #6f7b89; --line: #262e37; --accent: #3cc2ab; --accent-soft: #143430;
+        --user: #e8edf2; --user-ink: #0e1216; --err: #ff8a7a; --err-bg: #3a1f1c;
+        --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 24px rgba(0, 0, 0, .25); }
     }
     * { box-sizing: border-box; min-width: 0; }
+    [hidden] { display: none !important; }
     html, body { height: 100%; }
-    body { margin: 0; background: var(--bg); color: var(--ink);
-      font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-      display: flex; flex-direction: column; overflow-x: hidden; }
-    header { padding: 14px max(4vw, 16px); border-bottom: 1px solid var(--line); background: var(--panel); }
-    header h1 { margin: 0; font-size: 18px; font-weight: 650; }
-    header p { margin: 2px 0 0; font-size: 13px; color: var(--mute); }
-    #messages { flex: 1; overflow-y: auto; padding: 16px max(4vw, 16px) 8px; }
-    .inner { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
-    .empty { color: var(--mute); font-size: 15px; padding: 24px 0; }
-    .msg { padding: 10px 14px; border-radius: 12px; max-width: 88%; white-space: pre-wrap;
-      overflow-wrap: anywhere; }
-    .msg.user { align-self: flex-end; background: var(--user); color: var(--user-ink); }
-    .msg.assistant { align-self: flex-start; background: var(--panel); border: 1px solid var(--line); }
-    .steps { list-style: none; margin: 0 0 6px; padding: 0; font-size: 13px; color: var(--mute); }
-    .step { padding-left: 14px; position: relative; }
-    .step::before { content: ""; position: absolute; left: 2px; top: .6em; width: 6px; height: 6px;
+    body { margin: 0; background: var(--bg); color: var(--ink); overflow: hidden;
+      font: 15px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif; }
+    button { font: inherit; color: inherit; }
+    .app { display: grid; grid-template-columns: 248px minmax(0, 1fr); height: 100%; }
+
+    /* Sidebar */
+    #sidebar { display: flex; flex-direction: column; gap: 6px; padding: 18px 14px 14px;
+      background: var(--side); border-right: 1px solid var(--line); overflow-y: auto; }
+    .brand { display: flex; align-items: center; gap: 10px; padding: 0 6px 14px; }
+    .logo { width: 34px; height: 34px; border-radius: 9px; background: var(--ink); color: var(--bg);
+      display: grid; place-items: center; flex: none; }
+    .brand b { display: block; font-size: 17px; letter-spacing: -.01em; }
+    .brand small { display: block; font-size: 11px; font-weight: 600; color: var(--accent);
+      letter-spacing: .08em; text-transform: uppercase; }
+    .new-chat { display: flex; align-items: center; gap: 8px; width: 100%; padding: 10px 12px;
+      border: 1px solid var(--line); border-radius: 10px; background: var(--panel); cursor: pointer;
+      font-weight: 600; box-shadow: var(--shadow); }
+    .new-chat:hover { border-color: var(--accent); }
+    .nav-label { margin: 18px 8px 6px; font-size: 11px; font-weight: 600; color: var(--faint);
+      letter-spacing: .08em; text-transform: uppercase; }
+    .nav-item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px;
+      color: var(--mute); text-decoration: none; font-weight: 500; }
+    .nav-item:hover { background: var(--accent-soft); color: var(--ink); }
+    .nav-item.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+    .recent { font-size: 13px; }
+    .account { margin-top: auto; display: flex; align-items: center; gap: 10px; padding: 12px 6px 0;
+      border-top: 1px solid var(--line); font-size: 13px; }
+    .avatar { width: 30px; height: 30px; border-radius: 50%; background: var(--accent-soft);
+      color: var(--accent); display: grid; place-items: center; font-weight: 700; font-size: 12px; }
+
+    /* Main column */
+    .main { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+    #topbar { display: flex; align-items: center; gap: 12px; padding: 14px max(3vw, 16px);
+      border-bottom: 1px solid var(--line); background: var(--panel); }
+    .crumbs { color: var(--mute); font-size: 14px; white-space: nowrap; overflow: hidden;
+      text-overflow: ellipsis; }
+    .crumbs b { color: var(--ink); font-weight: 600; }
+    .top-right { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+    .pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; font-size: 12px;
+      color: var(--mute); border: 1px solid var(--line); border-radius: 999px; white-space: nowrap; }
+    .pill.ok::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #16a34a; }
+    .icon-btn { display: none; width: 34px; height: 34px; border-radius: 9px; cursor: pointer;
+      border: 1px solid var(--line); background: var(--panel); place-items: center; flex: none; }
+    #messages { flex: 1; overflow-y: auto; padding: 0 max(3vw, 16px); }
+
+    /* Start screen */
+    #start { max-width: 920px; margin: 0 auto; padding: clamp(32px, 9vh, 96px) 0 32px; }
+    .hero { text-align: center; }
+    .eyebrow { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600;
+      color: var(--accent); letter-spacing: .1em; text-transform: uppercase; }
+    #start h1 { margin: 14px 0 10px; font-size: clamp(30px, 5.2vw, 50px); line-height: 1.05;
+      letter-spacing: -.035em; font-weight: 750; }
+    #start h1 span { color: var(--accent); }
+    .lede { margin: 0 auto; max-width: 560px; color: var(--mute); font-size: 16px; }
+    #start-slot { max-width: 760px; margin: 28px auto 0; }
+    .section-head { display: flex; justify-content: space-between; align-items: baseline;
+      margin: 40px 0 12px; font-size: 14px; }
+    .section-head b { font-weight: 650; }
+    .section-head span { color: var(--faint); font-size: 12px; }
+    .prompts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+    .prompt { text-align: left; padding: 16px; border: 1px solid var(--line); border-radius: 12px;
+      background: var(--panel); cursor: pointer; box-shadow: var(--shadow);
+      transition: border-color .15s, transform .15s; }
+    .prompt:hover { border-color: var(--accent); transform: translateY(-1px); }
+    .prompt .ico { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center;
+      background: var(--accent-soft); color: var(--accent); margin-bottom: 14px; }
+    .prompt b { display: block; font-size: 14px; margin-bottom: 4px; }
+    .prompt span { display: block; color: var(--mute); font-size: 13px; line-height: 1.45; }
+    .cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 16px; }
+    .card { padding: 18px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+    .card b { display: block; margin-bottom: 4px; }
+    .card p { margin: 0 0 14px; color: var(--mute); font-size: 13px; }
+    .drop { padding: 12px; text-align: center; border: 1px dashed var(--accent); border-radius: 10px;
+      color: var(--accent); font-weight: 600; font-size: 13px; background: none; width: 100%; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .note { margin: 28px 0 0; text-align: center; color: var(--faint); font-size: 12px; }
+
+    /* Composer */
+    #chat-form { border: 1px solid var(--line); border-radius: 16px; background: var(--panel);
+      padding: 12px 12px 10px 16px; box-shadow: var(--shadow); }
+    #chat-form:focus-within { border-color: var(--accent); }
+    textarea { display: block; width: 100%; resize: none; border: 0; outline: 0; background: none;
+      font: inherit; font-size: 15px; color: inherit; min-height: 52px; max-height: 180px; padding: 2px 0; }
+    textarea::placeholder { color: var(--faint); }
+    .composer-row { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+    .chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; font-size: 12px;
+      border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--mute);
+      cursor: pointer; }
+    #send { margin-left: auto; width: 38px; height: 38px; border-radius: 10px; border: 0; flex: none;
+      background: var(--ink); color: var(--bg); display: grid; place-items: center; cursor: pointer; }
+    #send:disabled { opacity: .4; cursor: default; }
+    .dock { padding: 10px max(3vw, 16px) calc(14px + env(safe-area-inset-bottom, 0px)); }
+    .dock #chat-form { max-width: 820px; margin: 0 auto; }
+    .main:not(.chatting) .dock { display: none; }
+
+    /* Conversation */
+    #thread { max-width: 820px; margin: 0 auto; padding: 24px 0 8px; display: flex;
+      flex-direction: column; gap: 18px; }
+    #thread:empty { display: none; }
+    .msg { overflow-wrap: anywhere; white-space: pre-wrap; }
+    .msg.user { align-self: flex-end; max-width: 80%; padding: 10px 14px; border-radius: 14px 14px 4px 14px;
+      background: var(--user); color: var(--user-ink); }
+    .msg.assistant { align-self: stretch; position: relative; padding-left: 40px; }
+    .msg.assistant::before { content: "M"; position: absolute; left: 0; top: 0; width: 28px; height: 28px;
+      border-radius: 8px; background: var(--accent-soft); color: var(--accent); font-weight: 700;
+      font-size: 13px; display: grid; place-items: center; white-space: normal; }
+    .steps { list-style: none; margin: 0 0 8px; padding: 0; font-size: 13px; color: var(--mute);
+      white-space: normal; }
+    .step { position: relative; padding: 2px 0 2px 16px; }
+    .step::before { content: ""; position: absolute; left: 3px; top: .75em; width: 6px; height: 6px;
       border-radius: 50%; background: var(--accent); }
+    .step.thought { font-style: italic; }
+    .step.thought::before { background: var(--faint); }
     .step.failed::before { background: var(--err); }
-    .answer.pending { color: var(--mute); }
-    .msg.error { align-self: flex-start; background: var(--err-bg); color: var(--err);
-      border: 1px solid currentColor; }
-    .retry { margin-left: 8px; font: inherit; font-size: 14px; color: inherit; background: none;
-      border: 1px solid currentColor; border-radius: 8px; padding: 2px 10px; cursor: pointer; }
-    form { padding: 10px max(4vw, 16px) calc(10px + env(safe-area-inset-bottom, 0px));
-      border-top: 1px solid var(--line); background: var(--panel); }
-    form .inner { flex-direction: row; align-items: flex-end; gap: 8px; }
-    textarea { flex: 1; resize: none; font: inherit; color: inherit; background: var(--bg);
-      border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; height: 46px;
-      max-height: 160px; }
-    textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
-    button#send { font: inherit; font-weight: 600; color: #fff; background: var(--accent); border: 0;
-      border-radius: 10px; padding: 0 18px; height: 46px; cursor: pointer; }
-    button#send:disabled { opacity: .5; cursor: default; }
+    .answer { padding-top: 3px; }
+    .answer.pending { color: var(--faint); }
+    .thinking i { display: inline-block; width: 4px; height: 4px; margin-left: 3px; border-radius: 50%;
+      background: currentColor; animation: blink 1.2s infinite; }
+    .thinking i:nth-child(2) { animation-delay: .2s; }
+    .thinking i:nth-child(3) { animation-delay: .4s; }
+    @keyframes blink { 0%, 80%, 100% { opacity: .2; } 40% { opacity: 1; } }
+    @media (prefers-reduced-motion: reduce) { .thinking i { animation: none; opacity: .6; } }
+    .msg.error { align-self: flex-start; padding: 10px 14px; border-radius: 12px; white-space: normal;
+      background: var(--err-bg); color: var(--err); border: 1px solid currentColor; }
+    .retry { margin-left: 10px; font-size: 13px; background: none; border: 1px solid currentColor;
+      border-radius: 8px; padding: 2px 10px; cursor: pointer; }
+
+    @media (max-width: 900px) {
+      .app { grid-template-columns: minmax(0, 1fr); }
+      #sidebar { display: none; }
+      .icon-btn { display: grid; }
+      .prompts, .cards { grid-template-columns: minmax(0, 1fr); }
+      .top-right .pill:not(.ok) { display: none; }
+    }
   </style>
 </head>
 <body>
-  <header>
-    <h1>Mya · SkillUp</h1>
-    <p>Ask about jobs, salaries and skills in Singapore.</p>
-  </header>
-  <main id="messages" aria-live="polite">
-    <div class="inner" id="thread">
-      <p class="empty" id="empty">Hi, I'm Mya. Ask me anything about Singapore's job market.</p>
+  <div class="app">
+    <aside id="sidebar">
+      <div class="brand">
+        <span class="logo" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6 5.6 18.4"/></svg>
+        </span>
+        <div><b>SkillUp</b><small>Career intelligence</small></div>
+      </div>
+      <button type="button" id="new-chat" class="new-chat">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        New conversation
+      </button>
+      <nav aria-label="Workspace">
+        <p class="nav-label">Workspace</p>
+        <a id="nav-home" class="nav-item active" href="/v2/" aria-current="page">Home</a>
+        <a class="nav-item" href="/v2/resume" data-feature="resume" hidden>My resume</a>
+        <a class="nav-item" href="/v2/jobs" data-feature="jobs" hidden>Job explorer</a>
+        <div data-feature="history" hidden>
+          <p class="nav-label">Recent conversations</p>
+          <a class="nav-item recent" href="/v2/">Roles matching my skills</a>
+          <a class="nav-item recent" href="/v2/">Skills in demand</a>
+        </div>
+      </nav>
+      <div class="account" data-feature="account" hidden>
+        <span class="avatar">ME</span><div><b>My workspace</b><br><span class="pill">Signed in</span></div>
+      </div>
+    </aside>
+
+    <div class="main" id="main">
+      <header id="topbar">
+        <button type="button" id="new-chat-mobile" class="icon-btn" aria-label="New conversation">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        </button>
+        <div class="crumbs">Workspace / <b>Career assistant</b></div>
+        <div class="top-right">
+          <span class="pill">Agentic · MCP tools</span>
+          <span class="pill ok" data-feature="sources" hidden>Data sources ready</span>
+        </div>
+      </header>
+
+      <main id="messages">
+        <section id="start">
+          <div class="hero">
+            <span class="eyebrow">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4z"/></svg>
+              Your career assistant
+            </span>
+            <h1>Find your <span>next move.</span></h1>
+            <p class="lede">Ask Mya about jobs, salaries and skills in Singapore's job market, and what to learn next.</p>
+          </div>
+          <div id="start-slot">
+            <form id="chat-form">
+              <label for="message" hidden>Message</label>
+              <textarea id="message" maxlength="2000" placeholder="Ask about job opportunities, skills in demand, salary trends or your career path…" autocomplete="off"></textarea>
+              <div class="composer-row">
+                <div class="chips">
+                  <button type="button" class="chip" data-feature="cv" hidden>Attach CV</button>
+                  <button type="button" class="chip" data-feature="knowledge" hidden>Enterprise knowledge</button>
+                </div>
+                <button id="send" type="submit" aria-label="Send">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <div class="section-head"><b>Start exploring</b><span>Suggested prompts</span></div>
+          <div class="prompts">
+            <button type="button" class="prompt" data-prompt="What skills are most in demand for data analysts right now?">
+              <span class="ico" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></span><b>Explore the job market</b>
+              <span>What skills are most in demand for data analysts right now?</span>
+            </button>
+            <button type="button" class="prompt" data-prompt="How do software engineer salaries compare between banks and tech companies?">
+              <span class="ico" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span><b>Compare salaries</b>
+              <span>How do software engineer salaries compare between banks and tech companies?</span>
+            </button>
+            <button type="button" class="prompt" data-prompt="What should I learn to move from data analyst to data scientist?">
+              <span class="ico" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M8 7h9v9"/></svg></span><b>Plan my next move</b>
+              <span>What should I learn to move from data analyst to data scientist?</span>
+            </button>
+          </div>
+
+          <div class="cards">
+            <div class="card" data-feature="cv" hidden>
+              <b>Make it personal</b>
+              <p>Upload your CV for tailored job matching, skill-gap analysis and recommendations.</p>
+              <button type="button" class="drop">+ Upload your CV · PDF, DOCX</button>
+            </div>
+            <div class="card" data-feature="sources" hidden>
+              <b>Grounded in trusted data</b>
+              <p>Answers reference connected data sources, not just the model's own knowledge.</p>
+              <div class="chips"><span class="pill ok">SQL job database</span><span class="pill ok">External tools</span><span class="pill ok">CV context</span></div>
+            </div>
+          </div>
+          <p class="note">Mya can make mistakes. Check important details before you act on them.</p>
+        </section>
+        <div id="thread" aria-live="polite"></div>
+      </main>
+      <div class="dock" id="dock"></div>
     </div>
-  </main>
-  <form id="chat-form">
-    <div class="inner">
-      <label for="message" hidden>Message</label>
-      <textarea id="message" maxlength="2000" placeholder="Ask Mya…" autocomplete="off"></textarea>
-      <button id="send" type="submit">Send</button>
-    </div>
-  </form>
+  </div>
+
   <script>
   {
+    // Features not built yet stay in the page, hidden, until their requirement turns them on.
+    const FEATURES = {
+      cv: false, resume: false, jobs: false, history: false,
+      sources: false, knowledge: false, account: false,
+    };
+    window.FEATURES = FEATURES;
+    for (const el of document.querySelectorAll("[data-feature]")) {
+      el.hidden = !FEATURES[el.dataset.feature];
+    }
+
     const API = "/v2/api/chat";
     const ERRORS = {
       422: "That message couldn't be sent. It may be empty or longer than 2,000 characters.",
@@ -77,23 +279,38 @@
       server: "Something went wrong on our side. Please try again.",
       drop: "Connection lost before Mya finished. Check your connection and try again.",
     };
+    const THINKING = '<span class="thinking">Thinking<i></i><i></i><i></i></span>';
+    // Friendly names for tool steps; unknown tools show their MCP name.
+    const TOOL_LABELS = { jobs_bq__run_readonly_sql: "Querying the jobs database" };
     // The conversation so far, sent with each message (last 12 turns). Kept in memory only.
     const history = [];
     window.chatHistory = history;
+    const main = document.getElementById("main");
+    const start = document.getElementById("start");
+    const startSlot = document.getElementById("start-slot");
+    const dock = document.getElementById("dock");
     const thread = document.getElementById("thread");
     const scroller = document.getElementById("messages");
     const form = document.getElementById("chat-form");
     const input = document.getElementById("message");
     const sendButton = document.getElementById("send");
     let busy = false;
+    let controller = null;
+
+    function scrollDown() { scroller.scrollTop = scroller.scrollHeight; }
+
+    function chatting(on) {
+      main.classList.toggle("chatting", on);
+      start.hidden = on;
+      (on ? dock : startSlot).appendChild(form);
+    }
 
     function add(className, text) {
-      document.getElementById("empty")?.remove();
       const el = document.createElement("div");
       el.className = "msg " + className;
       if (text) el.textContent = text;
       thread.appendChild(el);
-      scroller.scrollTop = scroller.scrollHeight;
+      scrollDown();
       return el;
     }
 
@@ -101,6 +318,14 @@
       if (typeof args === "string") return args.slice(0, 120);
       const text = Object.entries(args || {}).map(([k, v]) => `${k}: ${JSON.stringify(v)}`).join(", ");
       return text.length > 120 ? text.slice(0, 117) + "…" : text;
+    }
+
+    function addStep(steps, text, className) {
+      const step = document.createElement("li");
+      step.className = "step" + (className ? " " + className : "");
+      step.textContent = text;
+      steps.appendChild(step);
+      return step;
     }
 
     function fail(bubble, kind, text) {
@@ -120,11 +345,21 @@
     function handle(event, bubble, text) {
       const steps = bubble.querySelector(".steps");
       const answer = bubble.querySelector(".answer");
-      if (event.type === "tool_call") {
-        const step = document.createElement("li");
-        step.className = "step";
-        step.textContent = `Using ${event.tool} (${summarize(event.arguments)})`;
-        steps.appendChild(step);
+      if (event.type === "answer_delta") {
+        if (answer.classList.contains("pending")) {
+          answer.classList.remove("pending");
+          answer.textContent = "";
+        }
+        answer.textContent += event.text;
+      } else if (event.type === "tool_call") {
+        // Text written before a tool call is Mya thinking aloud, not her answer (REQ-005 AC-3).
+        if (!answer.classList.contains("pending") && answer.textContent.trim()) {
+          addStep(steps, answer.textContent.trim(), "thought");
+        }
+        answer.classList.add("pending");
+        answer.innerHTML = THINKING;
+        const label = TOOL_LABELS[event.tool] || `Using ${event.tool}`;
+        addStep(steps, `${label} (${summarize(event.arguments)})`);
       } else if (event.type === "tool_result") {
         const step = steps.lastElementChild;
         if (step && event.error) { step.classList.add("failed"); step.textContent += " · failed"; }
@@ -136,21 +371,24 @@
       } else if (event.type === "error") {
         return "error";
       }
-      scroller.scrollTop = scroller.scrollHeight;
+      scrollDown();
       return null;
     }
 
     async function ask(text) {
       busy = true;
       sendButton.disabled = true;
+      controller = new AbortController();
+      const signal = controller.signal;
       const bubble = add("assistant");
-      bubble.innerHTML = '<ul class="steps"></ul><div class="answer pending">Thinking…</div>';
+      bubble.innerHTML = '<ul class="steps"></ul><div class="answer pending">' + THINKING + "</div>";
       let outcome = null;
       try {
         const response = await fetch(API, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ message: text, history: history.slice(-12) }),
+          signal,
         });
         if (!response.ok) {
           outcome = response.status === 422 || response.status === 429 ? response.status : "server";
@@ -173,9 +411,27 @@
           if (outcome === "error") outcome = "server";
         }
       } catch (error) {
-        outcome = "drop";
+        outcome = signal.aborted ? "aborted" : "drop";
       }
-      if (outcome !== "done") fail(bubble, outcome, text);
+      if (outcome !== "done" && outcome !== "aborted") fail(bubble, outcome, text);
+      busy = false;
+      sendButton.disabled = false;
+      input.focus();
+    }
+
+    function send(text) {
+      if (!text || busy) return;
+      chatting(true);
+      add("user", text);
+      ask(text);
+    }
+
+    function newConversation() {
+      if (controller) controller.abort();
+      thread.replaceChildren();
+      history.length = 0;
+      input.value = "";
+      chatting(false);
       busy = false;
       sendButton.disabled = false;
       input.focus();
@@ -186,8 +442,7 @@
       const text = input.value.trim();
       if (!text || busy) return;
       input.value = "";
-      add("user", text);
-      ask(text);
+      send(text);
     });
     input.addEventListener("keydown", (event) => {
       if (event.key === "Enter" && !event.shiftKey) {
@@ -195,6 +450,11 @@
         form.requestSubmit();
       }
     });
+    for (const prompt of document.querySelectorAll(".prompt")) {
+      prompt.addEventListener("click", () => send(prompt.dataset.prompt));
+    }
+    document.getElementById("new-chat").addEventListener("click", newConversation);
+    document.getElementById("new-chat-mobile").addEventListener("click", newConversation);
   }
   </script>
 </body>

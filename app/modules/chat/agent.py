@@ -2,7 +2,8 @@
 
 Ask the model; if it wants tools, run them through the MCP toolbox, give it the results as data
 and ask again; stop when it answers or a limit is reached. Every step is yielded as an event for
-the browser. Logs carry IDs and counts only, never message or answer text (ADR-0005).
+the browser, and answer text as it is written (`answer_delta`, REQ-005). Logs carry IDs and
+counts only, never message or answer text (ADR-0005).
 """
 
 from __future__ import annotations
@@ -17,7 +18,7 @@ from typing import Any, cast
 
 from app.core.mcp import Toolbox, ToolOutcome
 from app.modules.chat.config import AgentConfig, Limits
-from app.modules.chat.llm import Llm, ToolCall
+from app.modules.chat.llm import Llm, LlmReply, TextDelta, ToolCall
 from app.modules.chat.prompts import Prompts
 
 logger = logging.getLogger(__name__)
@@ -101,11 +102,19 @@ async def _loop(
             raise _LimitReached("cost_usd")
 
         call_started = time.monotonic()
+        reply: LlmReply | None = None
         try:
             async with asyncio.timeout(remaining()):
-                reply = await llm.complete(messages, tools, limits.max_output_tokens)
+                # Answer text is passed on piece by piece as the model writes it (REQ-005).
+                async for item in llm.stream(messages, tools, limits.max_output_tokens):
+                    if isinstance(item, TextDelta):
+                        yield {"type": "answer_delta", "text": item.text}
+                    else:
+                        reply = item
         except TimeoutError:
             raise _LimitReached("run_seconds") from None
+        if reply is None:
+            raise RuntimeError("the model stream ended without a reply")
         cost = config.cost_usd(reply.input_tokens, reply.output_tokens)
         usage.llm_calls += 1
         usage.total_tokens += reply.input_tokens + reply.output_tokens

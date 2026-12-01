@@ -4,6 +4,7 @@ rate limiter, startup wiring and failure paths. No network."""
 from __future__ import annotations
 
 import json
+from collections.abc import AsyncIterator
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -18,68 +19,96 @@ from app.core.config import Settings
 from app.core.mcp import Toolbox
 from app.main import create_app
 from app.modules.chat import api as chat_api
-from app.modules.chat.agent import GENERIC_ERROR
+from app.modules.chat.agent import GENERIC_ERROR, run_agent
 from app.modules.chat.config import ConfigError, load_agent_config
-from app.modules.chat.llm import OpenAiLlm
+from app.modules.chat.llm import LlmReply, OpenAiLlm, TextDelta, ToolCall
 from app.modules.chat.ratelimit import RateLimiter, client_ip
 from tests.app.conftest import FakeLlm, answer, call_tools
 from tests.app.test_chat_agent import PROMPTS, config_with, run
 
 
 class RecordedCompletions:
-    """Stands in for AsyncOpenAI().chat.completions with one recorded response."""
+    """Stands in for AsyncOpenAI().chat.completions, replaying recorded stream chunks."""
 
-    def __init__(self, response: Any) -> None:
-        self.response = response
+    def __init__(self, chunks: list[Any]) -> None:
+        self.chunks = chunks
         self.requests: list[dict[str, Any]] = []
 
     async def create(self, **request: Any) -> Any:
         self.requests.append(request)
-        return self.response
+
+        async def replay() -> Any:
+            for chunk in self.chunks:
+                yield chunk
+
+        return replay()
 
 
-def openai_client(response: Any) -> tuple[Any, RecordedCompletions]:
-    completions = RecordedCompletions(response)
+def openai_client(chunks: list[Any]) -> tuple[Any, RecordedCompletions]:
+    completions = RecordedCompletions(chunks)
     return SimpleNamespace(chat=SimpleNamespace(completions=completions)), completions
 
 
-def recorded(content: str | None, tool_calls: list[Any] | None, usage: Any) -> Any:
-    message = SimpleNamespace(content=content, tool_calls=tool_calls)
-    return SimpleNamespace(choices=[SimpleNamespace(message=message)], usage=usage)
+def chunk(content: str | None = None, tool_calls: list[Any] | None = None) -> Any:
+    delta = SimpleNamespace(content=content, tool_calls=tool_calls)
+    return SimpleNamespace(choices=[SimpleNamespace(delta=delta)], usage=None)
+
+
+def fragment(index: int, call_id: str | None, name: str | None, arguments: str | None) -> Any:
+    function = (
+        None
+        if name is None and arguments is None
+        else SimpleNamespace(name=name, arguments=arguments)
+    )
+    return SimpleNamespace(index=index, id=call_id, function=function)
+
+
+def usage_chunk(prompt: int, completion: int) -> Any:
+    usage = SimpleNamespace(prompt_tokens=prompt, completion_tokens=completion)
+    return SimpleNamespace(choices=[], usage=usage)
+
+
+async def collect(llm: OpenAiLlm, tools: list[dict[str, Any]]) -> list[Any]:
+    return [item async for item in llm.stream([{"role": "user", "content": "q"}], tools, 99)]
 
 
 @pytest.mark.anyio
-async def test_openai_wrapper_maps_tool_calls_and_tokens() -> None:
-    call = SimpleNamespace(
-        id="c1", type="function", function=SimpleNamespace(name="t__x", arguments='{"a":1}')
+async def test_openai_wrapper_streams_text_then_the_full_reply() -> None:
+    client, completions = openai_client(
+        [chunk("Hel"), chunk("lo"), chunk(None), usage_chunk(11, 7)]
     )
-    other = SimpleNamespace(id="c2", type="custom", function=None)
-    usage = SimpleNamespace(prompt_tokens=11, completion_tokens=7)
-    client, completions = openai_client(recorded(None, [call, other], usage))
-    tools = [{"type": "function", "function": {"name": "t__x"}}]
-    reply = await OpenAiLlm(client, "m-1").complete([{"role": "user", "content": "q"}], tools, 99)
-    assert reply.text == ""
-    assert [(c.id, c.name, c.arguments) for c in reply.tool_calls] == [("c1", "t__x", '{"a":1}')]
-    assert (reply.input_tokens, reply.output_tokens) == (11, 7)
+    items = await collect(OpenAiLlm(client, "m-1"), [])
+    assert items[:2] == [TextDelta("Hel"), TextDelta("lo")]
+    assert items[2] == LlmReply(text="Hello", tool_calls=(), input_tokens=11, output_tokens=7)
+    assert len(items) == 3
     assert completions.requests[0] == {
         "model": "m-1",
         "messages": [{"role": "user", "content": "q"}],
         "max_completion_tokens": 99,
-        "tools": tools,
+        "stream": True,
+        "stream_options": {"include_usage": True},
     }
 
 
 @pytest.mark.anyio
-async def test_openai_wrapper_without_tools_or_usage() -> None:
-    client, completions = openai_client(recorded("hello", None, None))
-    reply = await OpenAiLlm(client, "m-1").complete([], [], 5)
-    assert (reply.text, reply.tool_calls, reply.input_tokens, reply.output_tokens) == (
-        "hello",
-        (),
-        0,
-        0,
+async def test_openai_wrapper_assembles_streamed_tool_calls() -> None:
+    client, completions = openai_client(
+        [
+            chunk(tool_calls=[fragment(0, "c1", "t__x", '{"a"'), fragment(1, "c2", "t__y", "")]),
+            chunk(tool_calls=[fragment(0, None, None, ":1}"), fragment(1, None, None, "{}")]),
+            chunk(tool_calls=[fragment(2, "c3", None, None)]),  # never named: dropped
+        ]
     )
-    assert "tools" not in completions.requests[0]
+    tools = [{"type": "function", "function": {"name": "t__x"}}]
+    items = await collect(OpenAiLlm(client, "m-1"), tools)
+    reply = items[-1]
+    assert isinstance(reply, LlmReply)
+    assert reply.tool_calls == (
+        ToolCall(id="c1", name="t__x", arguments='{"a":1}'),
+        ToolCall(id="c2", name="t__y", arguments="{}"),
+    )
+    assert (reply.text, reply.input_tokens, reply.output_tokens) == ("", 0, 0)
+    assert completions.requests[0]["tools"] == tools
 
 
 def test_app_builds_an_openai_client_when_a_key_is_set() -> None:
@@ -177,3 +206,32 @@ def test_prompts_wrap_tool_results_without_format_errors() -> None:
     wrapped = PROMPTS.wrap_tool_result("t__x", "a {brace} b")
     assert "a {brace} b" in wrapped
     assert 'tool="t__x"' in wrapped
+
+
+class NoFinalReply:
+    """A model stream that breaks off after some text, without the final reply."""
+
+    model = "gpt-4o-mini-2024-07-18"
+
+    async def stream(
+        self, messages: list[dict[str, Any]], tools: list[dict[str, Any]], max_output_tokens: int
+    ) -> AsyncIterator[TextDelta | LlmReply]:
+        yield TextDelta("partial")
+
+
+@pytest.mark.anyio
+async def test_stream_without_a_final_reply_ends_with_the_generic_error() -> None:
+    async with Toolbox.open({}) as toolbox:
+        events = [
+            e
+            async for e in run_agent(
+                message="hi",
+                history=[],
+                llm=NoFinalReply(),
+                toolbox=toolbox,
+                config=load_agent_config(),
+                prompts=PROMPTS,
+                run_id="r",
+            )
+        ]
+    assert events[-1] == {"type": "error", "message": GENERIC_ERROR, "run_id": "r"}

@@ -14,6 +14,8 @@ One FastAPI app, organised as modules (ADR-0002): the SkillUp v2 service (ADR-00
   are in `app/prompts/chat/`; her model, limits and MCP servers in `app/config/agent.yaml`,
   with hard ceilings in `app/modules/chat/config.py`.
 - Data reaches the agent only through MCP servers in `app/mcp_servers/` (ADR-0008).
+- The page is `app/static/index.html` (no build step). Features not built yet are in it but hidden;
+  each has one flag in `FEATURES` in its script. Turn a flag on in the PR that builds the feature.
 - Browser tests use Playwright: `uv run playwright install chromium` once, or set
   `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to an installed Chromium.
 - Every LLM call goes through one client wrapper that pins the model ID, records tokens and cost
