@@ -46,7 +46,11 @@ def test_chat_streams_ndjson_from_run_to_done() -> None:
     stream = events(response.text)
     assert stream[0]["type"] == "run"
     assert stream[0]["run_id"]
-    assert [e["type"] for e in stream[1:]] == ["tool_call", "tool_result", "done"]
+    assert [e["type"] for e in stream[1:] if e["type"] != "answer_delta"] == [
+        "tool_call",
+        "tool_result",
+        "done",
+    ]
     assert stream[-1] == {
         "type": "done",
         "run_id": stream[0]["run_id"],

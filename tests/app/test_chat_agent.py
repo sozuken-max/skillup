@@ -24,6 +24,11 @@ pytestmark = pytest.mark.anyio
 PROMPTS = load_prompts()
 
 
+def kinds(events: list[dict[str, Any]]) -> list[str]:
+    """Event types, leaving out streamed answer pieces (covered by REQ-005's tests)."""
+    return [e["type"] for e in events if e["type"] != "answer_delta"]
+
+
 def config_with(**limits: float) -> AgentConfig:
     base = load_agent_config()
     return base.model_copy(update={"limits": base.limits.model_copy(update=limits)})
@@ -69,7 +74,7 @@ async def test_agent_calls_tools_over_mcp_and_feeds_results_back_as_data() -> No
 
     assert len(llm.calls) == 3
     assert calls == ["one", "two"]  # two MCP tools/call requests reached the server
-    assert [e["type"] for e in events] == [
+    assert kinds(events) == [
         "run",
         "tool_call",
         "tool_result",
@@ -77,6 +82,7 @@ async def test_agent_calls_tools_over_mcp_and_feeds_results_back_as_data() -> No
         "tool_result",
         "done",
     ]
+    events = [e for e in events if e["type"] != "answer_delta"]
     assert events[1] == {"type": "tool_call", "tool": "test__echo", "arguments": {"text": "one"}}
     assert events[2] == {
         "type": "tool_result",
@@ -126,7 +132,7 @@ async def test_direct_answer_makes_one_llm_call_and_no_mcp_call() -> None:
     events = await run(llm, {"test": echo_server(calls)})
     assert len(llm.calls) == 1
     assert calls == []
-    assert [e["type"] for e in events] == ["run", "done"]
+    assert kinds(events) == ["run", "done"]
     assert events[-1]["answer"] == "Hi! How can I help?"
     assert events[-1]["end_reason"] == "answered"
 
