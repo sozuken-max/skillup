@@ -32,7 +32,7 @@ def free_port() -> int:
 
 class LiveServer:
     def __init__(self, llm: FakeLlm) -> None:
-        app = create_app(SETTINGS, llm=llm, servers={"test": echo_server([])})
+        app = create_app(SETTINGS, llm=llm, servers={"test": lambda: echo_server([])})
         self.port = free_port()
         self.url = f"http://127.0.0.1:{self.port}"
         config = uvicorn.Config(app, host="127.0.0.1", port=self.port, log_level="warning")

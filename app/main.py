@@ -8,11 +8,11 @@ from pathlib import Path
 
 from fastapi import APIRouter, FastAPI, Request, Response
 from fastapi.responses import HTMLResponse, RedirectResponse
-from mcp.server.mcpserver import MCPServer
 from openai import AsyncOpenAI
 
 from app.core.config import Settings, load_settings
 from app.core.logging import configure_logging
+from app.core.mcp import ServerLike
 from app.mcp_servers import REGISTRY
 from app.modules.chat.api import ChatService, build_router
 from app.modules.chat.config import AgentConfig, ConfigError, load_agent_config
@@ -31,12 +31,12 @@ def create_app(
     llm: Llm | None = None,
     agent_config: AgentConfig | None = None,
     prompts: Prompts | None = None,
-    servers: Mapping[str, MCPServer] | None = None,
+    servers: Mapping[str, Callable[[], ServerLike]] | None = None,
 ) -> FastAPI:
     """Build the app. Fails (and so the container fails to start) on invalid agent config.
 
-    `llm`, `agent_config`, `prompts` and `servers` are for tests; production reads them from
-    app/config/agent.yaml, app/prompts/chat/ and app/mcp_servers.
+    `llm`, `agent_config`, `prompts` and `servers` (name -> server factory) are for tests;
+    production reads them from app/config/agent.yaml, app/prompts/chat/ and app/mcp_servers.
     """
     settings = settings or load_settings()
     # Before any MCP server is built: MCPServer only configures logging if none is set up yet.
@@ -46,7 +46,7 @@ def create_app(
         unknown = [name for name in config.servers if name not in REGISTRY]
         if unknown:
             raise ConfigError(f"unknown MCP servers in agent config: {unknown}")
-        servers = {name: REGISTRY[name]() for name in config.servers}
+        servers = {name: REGISTRY[name] for name in config.servers}
     if llm is None and settings.openai_api_key:
         llm = OpenAiLlm(AsyncOpenAI(api_key=settings.openai_api_key), config.model)
 

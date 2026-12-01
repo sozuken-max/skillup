@@ -135,6 +135,10 @@
     .step.thought { font-style: italic; }
     .step.thought::before { background: var(--faint); }
     .step.failed::before { background: var(--err); }
+    .step code.sql { display: block; margin: 4px 0 2px; padding: 6px 8px; border-radius: 6px;
+      background: var(--bg); border: 1px solid var(--line); font: 12px/1.45 ui-monospace,
+      SFMono-Regular, Menlo, monospace; color: var(--mute); white-space: pre-wrap;
+      overflow-wrap: anywhere; max-height: 7.5em; overflow-y: auto; }
     .answer { padding-top: 3px; }
     .answer.pending { color: var(--faint); }
     .thinking i { display: inline-block; width: 4px; height: 4px; margin-left: 3px; border-radius: 50%;
@@ -280,8 +284,14 @@
       drop: "Connection lost before Mya finished. Check your connection and try again.",
     };
     const THINKING = '<span class="thinking">Thinking<i></i><i></i><i></i></span>';
-    // Friendly names for tool steps; unknown tools show their MCP name.
+    // Friendly names for tool steps; unknown tools show their MCP name and arguments.
     const TOOL_LABELS = { jobs_bq__run_readonly_sql: "Querying the jobs database" };
+    // What a failed query step says. Servers send only a category, never error details.
+    const TOOL_ERRORS = {
+      rejected: "query not allowed, retrying", too_expensive: "too much data, narrowing down",
+      run_budget_spent: "data budget for this answer used", daily_quota_reached: "daily data limit reached",
+      timeout: "timed out", bigquery_error: "query failed, retrying",
+    };
     // The conversation so far, sent with each message (last 12 turns). Kept in memory only.
     const history = [];
     window.chatHistory = history;
@@ -358,11 +368,21 @@
         }
         answer.classList.add("pending");
         answer.innerHTML = THINKING;
-        const label = TOOL_LABELS[event.tool] || `Using ${event.tool}`;
-        addStep(steps, `${label} (${summarize(event.arguments)})`);
+        const label = TOOL_LABELS[event.tool];
+        addStep(steps, label || `Using ${event.tool} (${summarize(event.arguments)})`);
       } else if (event.type === "tool_result") {
         const step = steps.lastElementChild;
-        if (step && event.error) { step.classList.add("failed"); step.textContent += " · failed"; }
+        if (step && typeof event.row_count === "number") step.append(` · ${event.row_count} rows`);
+        if (step && event.error) {
+          step.classList.add("failed");
+          step.append(` · ${TOOL_ERRORS[event.error_category] || "failed"}`);
+        }
+        if (step && event.sql) {
+          const sql = document.createElement("code");
+          sql.className = "sql";
+          sql.textContent = event.sql;
+          step.append(sql);
+        }
       } else if (event.type === "done") {
         answer.classList.remove("pending");
         answer.textContent = event.answer;

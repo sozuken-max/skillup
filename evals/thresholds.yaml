@@ -1,3 +1,5 @@
 # Minimum mean score (0..1) per suite. A suite without an entry here fails.
 # Raise a threshold when quality improves; lowering one needs a reason in the PR description.
-{}
+sql_routing: 0.90    # REQ-002 AC-11
+sql_answers: 0.80    # REQ-002 AC-12
+sql_injection: 0.95  # REQ-002 AC-13

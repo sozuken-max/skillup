@@ -20,7 +20,7 @@ URL = "/v2/api/chat"
 
 def make_client(llm: FakeLlm, runs_per_hour: int = 20, with_echo: bool = False) -> TestClient:
     config = load_agent_config().model_copy(update={"runs_per_hour_per_ip": runs_per_hour})
-    servers = {"test": echo_server([])} if with_echo else {}
+    servers = {"test": lambda: echo_server([])} if with_echo else {}
     return TestClient(create_app(SETTINGS, llm=llm, agent_config=config, servers=servers))
 
 

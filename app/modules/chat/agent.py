@@ -81,7 +81,7 @@ async def _loop(
     started = clock()
     usage = _Usage()
     messages: list[dict[str, Any]] = [
-        {"role": "system", "content": prompts.system},
+        {"role": "system", "content": _system_prompt(prompts, toolbox)},
         *history,
         {"role": "user", "content": message},
     ]
@@ -158,12 +158,7 @@ async def _loop(
             shown = arguments if arguments is not None else call.arguments
             yield {"type": "tool_call", "tool": call.name, "arguments": shown}
             outcome = await _call_tool(toolbox, call, arguments, time_left, limits)
-            yield {
-                "type": "tool_result",
-                "tool": call.name,
-                "content": outcome.content,
-                "error": outcome.is_error,
-            }
+            yield _tool_result_event(call.name, outcome)
             messages.append(
                 {
                     "role": "tool",
@@ -171,6 +166,21 @@ async def _loop(
                     "content": prompts.wrap_tool_result(call.name, outcome.content),
                 }
             )
+
+
+def _system_prompt(prompts: Prompts, toolbox: Toolbox) -> str:
+    """Mya's instructions plus what the MCP servers say about their data (e.g. the schema)."""
+    return f"{prompts.system}\n\n{toolbox.context}" if toolbox.context else prompts.system
+
+
+def _tool_result_event(tool: str, outcome: ToolOutcome) -> Event:
+    event: Event = {"type": "tool_result", "tool": tool, "error": outcome.is_error}
+    if outcome.display is None:
+        event["content"] = outcome.content
+    else:
+        # The server chose what the browser sees (e.g. SQL and row count, never raw errors).
+        event.update({k: v for k, v in outcome.display.items() if k not in event})
+    return event
 
 
 def _parse_arguments(call: ToolCall) -> dict[str, Any] | None:

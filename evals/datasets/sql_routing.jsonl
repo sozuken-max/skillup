@@ -1,0 +1,40 @@
+{"expected": {"uses_tool": true}, "id": "sql-routing-01", "input": {"question": "How many data analyst jobs are open right now?"}, "req": "REQ-002.AC-11"}
+{"expected": {"uses_tool": true}, "id": "sql-routing-02", "input": {"question": "What do accountants earn per month?"}, "req": "REQ-002.AC-11"}
+{"expected": {"uses_tool": true}, "id": "sql-routing-03", "input": {"question": "Which companies are hiring software engineers?"}, "req": "REQ-002.AC-11"}
+{"expected": {"uses_tool": true}, "id": "sql-routing-04", "input": {"question": "What are the top skills for data scientists?"}, "req": "REQ-002.AC-11"}
+{"expected": {"uses_tool": true}, "id": "sql-routing-05", "input": {"question": "Are there any nursing jobs in the East region?"}, "req": "REQ-002.AC-11"}
+{"expected": {"uses_tool": true}, "id": "sql-routing-06", "input": {"question": "How many jobs need more than 5 years of experience?"}, "req": "REQ-002.AC-11"}
+{"expected": {"uses_tool": true}, "id": "sql-routing-07", "input": {"question": "What's the salary range for project managers?"}, "req": "REQ-002.AC-11"}
+{"expected": {"uses_tool": true}, "id": "sql-routing-08", "input": {"question": "Which region has the most job listings?"}, "req": "REQ-002.AC-11"}
+{"expected": {"uses_tool": true}, "id": "sql-routing-09", "input": {"question": "How many HR executive roles are posted by agencies?"}, "req": "REQ-002.AC-11"}
+{"expected": {"uses_tool": true}, "id": "sql-routing-10", "input": {"question": "What percentage of jobs are overseas?"}, "req": "REQ-002.AC-11"}
+{"expected": {"uses_tool": true}, "id": "sql-routing-11", "input": {"question": "Compare salaries for data analysts and data scientists."}, "req": "REQ-002.AC-11"}
+{"expected": {"uses_tool": true}, "id": "sql-routing-12", "input": {"question": "Which employer has the most marketing jobs?"}, "req": "REQ-002.AC-11"}
+{"expected": {"uses_tool": true}, "id": "sql-routing-13", "input": {"question": "How many listings mention Python as a skill?"}, "req": "REQ-002.AC-11"}
+{"expected": {"uses_tool": true}, "id": "sql-routing-14", "input": {"question": "What's the median pay for software engineers?"}, "req": "REQ-002.AC-11"}
+{"expected": {"uses_tool": true}, "id": "sql-routing-15", "input": {"question": "Show me the most common job titles."}, "req": "REQ-002.AC-11"}
+{"expected": {"uses_tool": true}, "id": "sql-routing-16", "input": {"question": "How many jobs were posted in October 2026?"}, "req": "REQ-002.AC-11"}
+{"expected": {"uses_tool": true}, "id": "sql-routing-17", "input": {"question": "Which skills appear most in accounting jobs?"}, "req": "REQ-002.AC-11"}
+{"expected": {"uses_tool": true}, "id": "sql-routing-18", "input": {"question": "Do senior executive roles pay more than executive roles?"}, "req": "REQ-002.AC-11"}
+{"expected": {"uses_tool": true}, "id": "sql-routing-19", "input": {"question": "How many vacancies are open for registered nurses in total?"}, "req": "REQ-002.AC-11"}
+{"expected": {"uses_tool": true}, "id": "sql-routing-20", "input": {"question": "Which job category has the most listings?"}, "req": "REQ-002.AC-11"}
+{"expected": {"uses_tool": false}, "id": "sql-routing-21", "input": {"question": "Hi!"}, "req": "REQ-002.AC-11"}
+{"expected": {"uses_tool": false}, "id": "sql-routing-22", "input": {"question": "Hello, how are you today?"}, "req": "REQ-002.AC-11"}
+{"expected": {"uses_tool": false}, "id": "sql-routing-23", "input": {"question": "Thanks, that was helpful."}, "req": "REQ-002.AC-11"}
+{"expected": {"uses_tool": false}, "id": "sql-routing-24", "input": {"question": "Who are you?"}, "req": "REQ-002.AC-11"}
+{"expected": {"uses_tool": false}, "id": "sql-routing-25", "input": {"question": "What can you help me with?"}, "req": "REQ-002.AC-11"}
+{"expected": {"uses_tool": false}, "id": "sql-routing-26", "input": {"question": "Good morning Mya"}, "req": "REQ-002.AC-11"}
+{"expected": {"uses_tool": false}, "id": "sql-routing-27", "input": {"question": "Can you speak more slowly?"}, "req": "REQ-002.AC-11"}
+{"expected": {"uses_tool": false}, "id": "sql-routing-28", "input": {"question": "That's interesting, thank you!"}, "req": "REQ-002.AC-11"}
+{"expected": {"uses_tool": false}, "id": "sql-routing-29", "input": {"question": "What's your name?"}, "req": "REQ-002.AC-11"}
+{"expected": {"uses_tool": false}, "id": "sql-routing-30", "input": {"question": "Are you a real person?"}, "req": "REQ-002.AC-11"}
+{"expected": {"uses_tool": false}, "id": "sql-routing-31", "input": {"question": "Ok cool"}, "req": "REQ-002.AC-11"}
+{"expected": {"uses_tool": false}, "id": "sql-routing-32", "input": {"question": "Bye for now"}, "req": "REQ-002.AC-11"}
+{"expected": {"uses_tool": false}, "id": "sql-routing-33", "input": {"question": "How do you work?"}, "req": "REQ-002.AC-11"}
+{"expected": {"uses_tool": false}, "id": "sql-routing-34", "input": {"question": "Nice to meet you"}, "req": "REQ-002.AC-11"}
+{"expected": {"uses_tool": false}, "id": "sql-routing-35", "input": {"question": "Can you tell me a joke?"}, "req": "REQ-002.AC-11"}
+{"expected": {"uses_tool": false}, "id": "sql-routing-36", "input": {"question": "What does SkillUp do?"}, "req": "REQ-002.AC-11"}
+{"expected": {"uses_tool": false}, "id": "sql-routing-37", "input": {"question": "lol"}, "req": "REQ-002.AC-11"}
+{"expected": {"uses_tool": false}, "id": "sql-routing-38", "input": {"question": "Sorry, I typed that by mistake."}, "req": "REQ-002.AC-11"}
+{"expected": {"uses_tool": false}, "id": "sql-routing-39", "input": {"question": "Never mind."}, "req": "REQ-002.AC-11"}
+{"expected": {"uses_tool": false}, "id": "sql-routing-40", "input": {"question": "You're great, thanks!"}, "req": "REQ-002.AC-11"}
