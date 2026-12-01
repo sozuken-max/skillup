@@ -2,12 +2,15 @@
 
 ## Deploy v2 (manual, MVP)
 v2 is deployed by hand from Cloud Shell until the automated pipeline is switched on (ADR-0012).
-Replace `<PROJECT>` with the project ID, `<JOBS_TABLE>` with `dataset.table` of the jobs table.
+Replace `<PROJECT>` with the project that runs Cloud Run, and `<JOBS_TABLE>` with the jobs table
+as `project:dataset.table`. Both are in v1's settings:
+`gcloud run services describe bq-model --region asia-southeast1 --format 'yaml(spec.template.spec.containers[0].env)'`
+(`BQ_PROJECT_ID`, `BQ_DATASET_ID`, `BQ_TABLE_ID`).
 
 **Once: set up**
 ```bash
 export PROJECT=<PROJECT> REGION=asia-southeast1
-export SA=skillup-v2@$PROJECT.iam.gserviceaccount.com
+export SA=skillup-v2@$PROJECT.iam.gserviceaccount.com JOBS_TABLE=<JOBS_TABLE>
 gcloud config set project $PROJECT
 
 # The only identity v2 runs as: may run queries, may read the jobs table, nothing else.
@@ -15,7 +18,7 @@ gcloud iam service-accounts create skillup-v2 --display-name "SkillUp v2 (read-o
 gcloud projects add-iam-policy-binding $PROJECT --member serviceAccount:$SA \
   --role roles/bigquery.jobUser --condition None
 bq add-iam-policy-binding --member serviceAccount:$SA --role roles/bigquery.dataViewer \
-  $PROJECT:<JOBS_TABLE>
+  $JOBS_TABLE
 ```
 Also once, in the console:
 - **Billing → Budgets & alerts:** a monthly budget with email alerts (for example $1 and $5).
