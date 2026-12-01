@@ -41,7 +41,8 @@ idea ──► /new-requirement ──► REQ-NNN.md (draft) ──► owner app
 
 **4. What CI checks on every PR:** formatting, lint, types, tests, 80% coverage on changed lines,
 requirement traceability, cost guardrails, dependency vulnerabilities, and that `bq-model/` is
-untouched. OpenAI reviews the PR once when it's ready for review (`ai-review` label for another pass; advisory). Evals (real LLM calls) run only
+untouched. Builds spend **no** OpenAI tokens: CI only checks the key works (0 tokens). An OpenAI review runs
+only when you add the `ai-review` label (advisory; the comment shows the tokens used). Evals (real LLM calls) run only
 with the `run-evals` label.
 
 **5. Cost.** Everything runs free at idle ([ADR-0007](docs/adr/0007-free-at-idle.md),

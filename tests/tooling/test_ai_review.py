@@ -72,11 +72,15 @@ def test_call_openai_sends_model_and_limits_and_returns_text() -> None:
         sent["auth"] = request.get_header("Authorization")
         sent["body"] = json.loads(request.data)  # type: ignore[arg-type]
         sent["timeout"] = timeout
-        reply = {"choices": [{"message": {"content": " ### Blocking\nNone. "}}]}
+        reply = {
+            "choices": [{"message": {"content": " ### Blocking\nNone. "}}],
+            "usage": {"total_tokens": 321},
+        }
         return FakeResponse(json.dumps(reply).encode())
 
-    text = ai_review.call_openai([{"role": "user", "content": "hi"}], "m-1", "k", opener)
+    text, tokens = ai_review.call_openai([{"role": "user", "content": "hi"}], "m-1", "k", opener)
     assert text == "### Blocking\nNone."
+    assert tokens == 321
     assert sent["url"] == ai_review.API_URL
     assert sent["auth"] == "Bearer k"
     assert sent["body"]["model"] == "m-1"
@@ -84,10 +88,19 @@ def test_call_openai_sends_model_and_limits_and_returns_text() -> None:
     assert sent["timeout"] == ai_review.TIMEOUT_SECONDS
 
 
-def test_render_has_marker_and_model() -> None:
-    comment = ai_review.render("None.", "m-1")
+def test_render_has_marker_model_and_token_count() -> None:
+    comment = ai_review.render("None.", "m-1", 12345)
     assert comment.startswith(ai_review.MARKER)
     assert "`m-1`" in comment
+    assert "12,345 tokens" in comment
+    assert "tokens" not in ai_review.render("None.", "m-1")
+
+
+def test_call_openai_without_usage_reports_zero_tokens() -> None:
+    def opener(request: urllib.request.Request, timeout: float) -> FakeResponse:
+        return FakeResponse(json.dumps({"choices": [{"message": {"content": "x"}}]}).encode())
+
+    assert ai_review.call_openai([], "m", "k", opener) == ("x", 0)
 
 
 def test_git_diff_reads_changes_against_base(tmp_path: Path) -> None:
@@ -117,7 +130,7 @@ def test_review_skips_the_api_when_there_is_no_diff(
         return ""
 
     monkeypatch.setattr(ai_review, "git_diff", no_diff)
-    assert ai_review.review("origin/main", "k", "m", tmp_path) == "No changes to review."
+    assert ai_review.review("origin/main", "k", "m", tmp_path) == ("No changes to review.", 0)
 
 
 def test_review_sends_rules_checklist_and_requirements(
@@ -131,12 +144,12 @@ def test_review_sends_rules_checklist_and_requirements(
 
     monkeypatch.setattr(ai_review, "git_diff", one_change)
 
-    def fake_call(messages: list[dict[str, str]], model: str, api_key: str) -> str:
+    def fake_call(messages: list[dict[str, str]], model: str, api_key: str) -> tuple[str, int]:
         seen.append(messages)
-        return "None."
+        return "None.", 7
 
     monkeypatch.setattr(ai_review, "call_openai", fake_call)
-    assert ai_review.review("origin/main", "k", "m", root) == "None."
+    assert ai_review.review("origin/main", "k", "m", root) == ("None.", 7)
     system, user = seen[0][0]["content"], seen[0][1]["content"]
     assert "Never edit bq-model/." in system
     assert "Check tests prove criteria." in system
@@ -155,13 +168,14 @@ def test_main_writes_the_review(tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
     monkeypatch.setenv("OPENAI_API_KEY", "k")
     monkeypatch.setenv("OPENAI_REVIEW_MODEL", "m-2")
 
-    def fake_review(base: str, key: str, model: str) -> str:
-        return f"ok {base} {model}"
+    def fake_review(base: str, key: str, model: str) -> tuple[str, int]:
+        return f"ok {base} {model}", 4321
 
     monkeypatch.setattr(ai_review, "review", fake_review)
     out = tmp_path / "review.md"
     assert ai_review.main(["--base", "origin/main", "--out", str(out)]) == 0
     assert "ok origin/main m-2" in out.read_text()
+    assert "4,321 tokens" in out.read_text()
 
 
 def test_main_reports_api_failures_without_failing(
@@ -170,7 +184,7 @@ def test_main_reports_api_failures_without_failing(
     monkeypatch.setenv("OPENAI_API_KEY", "k")
     monkeypatch.delenv("OPENAI_REVIEW_MODEL", raising=False)
 
-    def broken(base: str, key: str, model: str) -> str:
+    def broken(base: str, key: str, model: str) -> tuple[str, int]:
         raise urllib.error.URLError("down")
 
     monkeypatch.setattr(ai_review, "review", broken)

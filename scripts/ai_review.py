@@ -2,7 +2,8 @@
 
 Uses the checklist in .claude/agents/reviewer.md and the rules in CLAUDE.md, so local Claude Code
 reviews and CI reviews check the same things. Standard library only (no new dependencies).
-Advisory: it always exits 0, so it never blocks a merge.
+Advisory: it always exits 0, so it never blocks a merge. It costs tokens, so CI runs it only when
+the "ai-review" label is added; the comment reports the tokens used.
 
 Usage:
     python -m scripts.ai_review --base origin/main --out review.md
@@ -27,8 +28,9 @@ from typing import Any, cast
 ROOT = Path(__file__).resolve().parent.parent
 API_URL = "https://api.openai.com/v1/chat/completions"
 DEFAULT_MODEL = "gpt-4o-mini"
-MAX_DIFF_CHARS = 80_000
-MAX_OUTPUT_TOKENS = 1_500
+# About 4 characters per token: a review sends at most ~10k diff tokens plus ~2k of rules.
+MAX_DIFF_CHARS = 40_000
+MAX_OUTPUT_TOKENS = 1_000
 TIMEOUT_SECONDS = 120
 REQ_ID_RE = re.compile(r"REQ-\d{3}")
 MARKER = "<!-- ai-review -->"
@@ -106,7 +108,8 @@ def call_openai(
     model: str,
     api_key: str,
     opener: Opener = _default_opener,
-) -> str:
+) -> tuple[str, int]:
+    """Return the review text and the total tokens the API reports for the call."""
     payload = {
         "model": model,
         "messages": messages,
@@ -122,21 +125,23 @@ def call_openai(
     with opener(request, TIMEOUT_SECONDS) as response:
         body = cast(dict[str, Any], json.loads(response.read()))
     choices = cast(list[dict[str, Any]], body["choices"])
-    return str(choices[0]["message"]["content"]).strip()
+    usage = cast(dict[str, Any], body.get("usage") or {})
+    return str(choices[0]["message"]["content"]).strip(), int(usage.get("total_tokens", 0))
 
 
-def render(body: str, model: str) -> str:
+def render(body: str, model: str, tokens: int = 0) -> str:
+    used = f" · {tokens:,} tokens" if tokens else ""
     return (
         f"{MARKER}\n## AI review\n\n{body}\n\n"
-        f"<sub>OpenAI `{model}` · advisory, does not block merging · add the `ai-review` label "
-        "to run it again</sub>\n"
+        f"<sub>OpenAI `{model}`{used} · advisory, does not block merging · add the `ai-review` "
+        "label to run it again</sub>\n"
     )
 
 
-def review(base: str, api_key: str, model: str, root: Path = ROOT) -> str:
+def review(base: str, api_key: str, model: str, root: Path = ROOT) -> tuple[str, int]:
     diff, truncated = truncate(git_diff(base, root))
     if not diff.strip():
-        return "No changes to review."
+        return "No changes to review.", 0
     rules = (root / "CLAUDE.md").read_text()
     checklist = strip_front_matter((root / ".claude" / "agents" / "reviewer.md").read_text())
     messages = build_messages(diff, truncated, rules, checklist, requirement_context(diff, root))
@@ -151,16 +156,18 @@ def main(argv: list[str] | None = None) -> int:
     model = os.environ.get("OPENAI_REVIEW_MODEL") or DEFAULT_MODEL
     api_key = os.environ.get("OPENAI_API_KEY", "")
 
+    tokens = 0
     if not api_key:
         body = "Skipped: the `OPENAI_API_KEY` repository secret isn't set."
     else:
         try:
-            body = review(args.base, api_key, model)
+            body, tokens = review(args.base, api_key, model)
         except (urllib.error.URLError, TimeoutError, KeyError, IndexError, ValueError) as error:
             # Never echo the response body: it could contain request details.
             body = f"Review failed ({type(error).__name__}). The rest of CI is unaffected."
-    args.out.write_text(render(body, model))
+    args.out.write_text(render(body, model, tokens))
     print(body)
+    print(f"Tokens used: {tokens}")
     return 0
 
 

@@ -16,7 +16,7 @@ Free limits change; re-check them when adding a row. Last checked: 2026-10-25.
 | Cloud Trace | Free monthly span allowance (check the Trace pricing page) | Sample about 10% of requests in prod | Billing budget |
 | Firebase Auth | Free for email and social sign-in at our scale | No SMS sign-in | Billing budget |
 | Neon Postgres | 1 GB storage, 100 CU-hours per month, scale to zero | One project, `main` and `staging` branches | Neon usage emails |
-| OpenAI API | Not free | Hard monthly spend limit of **$5** on the project | OpenAI alert at $3 |
+| OpenAI API | Not free | Hard monthly spend limit of **$5** on the project. CI uses 0 tokens per build (key check lists models only); AI review (`ai-review` label, at most ~12k tokens) and evals (`run-evals` label) run only on request | OpenAI alert at $3 |
 | GitHub Actions | Free and unlimited minutes on a public repo | Repo stays public | n/a |
 | Claude PR review | Uses the owner's Claude subscription (OAuth token) | Runs once per PR (when ready for review), or by label | n/a |
 | Billing budget | Free | Email alerts at $1 and $5 | — |

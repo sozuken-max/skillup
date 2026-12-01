@@ -1,13 +1,13 @@
 name: AI review
 
 # OpenAI reviews the PR against CLAUDE.md and .claude/agents/reviewer.md (scripts/ai_review.py).
-# Runs once when a PR is opened or marked ready for review, not on every push, to save tokens.
-# Add the "ai-review" label to request another pass after changes. Advisory: never blocks a merge.
+# Costs tokens, so it runs only when someone adds the "ai-review" label to a PR (the label is
+# removed afterwards so it can be added again). Never on push. Advisory: never blocks a merge.
 # Uses the OPENAI_API_KEY repository secret (a CI-only key in the same OpenAI project, so it
 # counts toward the same monthly spend cap).
 on:
   pull_request:
-    types: [opened, ready_for_review, reopened, labeled]
+    types: [labeled]
 
 permissions:
   contents: read
@@ -20,9 +20,8 @@ concurrency:
 jobs:
   review:
     if: >-
-      !github.event.pull_request.draft &&
-      github.event.pull_request.head.repo.full_name == github.repository &&
-      (github.event.action != 'labeled' || github.event.label.name == 'ai-review')
+      github.event.label.name == 'ai-review' &&
+      github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -45,7 +44,7 @@ jobs:
             || gh pr comment "$PR" --body-file review.md
 
       - name: Remove the ai-review label so it can be added again
-        if: github.event.action == 'labeled'
+        if: always()
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
