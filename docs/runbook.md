@@ -3,8 +3,8 @@
 ## Roll back a bad deploy
 Cloud Run keeps earlier revisions. Send all traffic back to the previous one:
 ```
-gcloud run revisions list --service skillup-api-prod --region $REGION
-gcloud run services update-traffic skillup-api-prod --region $REGION --to-revisions <REVISION>=100
+gcloud run revisions list --service skillup-v2-prod --region $REGION
+gcloud run services update-traffic skillup-v2-prod --region $REGION --to-revisions <REVISION>=100
 ```
 Then revert the PR on `main` so the next deploy doesn't bring it back.
 
@@ -23,7 +23,7 @@ the migration, and redeploy.
 ## Rotate a secret
 ```
 printf '%s' "$NEW_VALUE" | gcloud secrets versions add <SECRET> --data-file=-
-gcloud run services update skillup-api-prod --region $REGION --update-secrets <ENV>=<SECRET>:latest
+gcloud run services update skillup-v2-prod --region $REGION --update-secrets <ENV>=<SECRET>:latest
 gcloud secrets versions destroy <OLD_VERSION> --secret <SECRET>
 ```
 Destroy old versions: only 6 active versions are free. For the OpenAI key, also revoke the old

@@ -62,7 +62,7 @@ jobs:
       - id: deploy
         uses: google-github-actions/deploy-cloudrun@v3
         with:
-          service: skillup-api-staging
+          service: skillup-v2-staging
           region: ${{ env.REGION }}
           image: ${{ env.IMAGE }}
           env_vars: |
@@ -95,7 +95,7 @@ jobs:
       - id: deploy
         uses: google-github-actions/deploy-cloudrun@v3
         with:
-          service: skillup-api-prod
+          service: skillup-v2-prod
           region: ${{ env.REGION }}
           image: ${{ env.IMAGE }}
           env_vars: |
