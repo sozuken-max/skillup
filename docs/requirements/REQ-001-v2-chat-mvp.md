@@ -22,7 +22,7 @@ and the loop, tested with a test-only MCP server.
 - **AC-5**: With a test MCP server offering an `echo` tool and recorded LLM responses that call it twice and then answer, the agent makes exactly 3 LLM calls and 2 MCP `tools/call` requests, emits a `tool_call` (`tool`, `arguments`) and a `tool_result` (`tool`, `content`, `error`) event for each, and ends with `done`. Each tool result reaches the model inside the delimited data section defined in `app/prompts/chat/`.
 - **AC-6**: A recorded LLM response that answers without tool calls produces `done` after exactly one LLM call and no MCP call.
 - **AC-7**: When a run reaches 45 seconds, 6 LLM calls, 8 tool calls, 30,000 total tokens or $0.02 estimated cost without an answer, no further LLM or tool call is made, and the run ends with `done` whose `answer` is the text of `app/prompts/chat/limit_reached.md` and whose `end_reason` names the limit.
-- **AC-8**: Limits and the model are read from `app/config/agent.yaml` at startup. Startup fails if a limit is above its ceiling in code (55 s, 12 LLM calls, 20 tool calls, 100,000 tokens, $0.10) or the model is not a dated snapshot in the allowlist in code.
+- **AC-8**: Limits and the model are read from `app/config/agent.yaml` at startup. Startup fails if a limit is above its ceiling in code (55 s, 12 LLM calls, 20 tool calls, 100,000 tokens, $0.10) or the model is not a dated snapshot in the allowlist in code. The default model is the cheapest allowlisted snapshot that passes REQ-002's evals.
 - **AC-9**: The system prompt is read from `app/prompts/chat/system.md`. Changing that file changes the prompt sent to the model with no code change.
 - **AC-10**: Each LLM call writes one structured log line with `run_id`, model, input and output tokens, latency and estimated cost. No log line contains message, history or answer text.
 - **AC-11**: An `error` event carries only `message` (a fixed generic text) and `run_id`, never exception text or stack traces.
@@ -37,10 +37,10 @@ logs only IDs and counts. Tests use synthetic messages.
 
 ## Out of scope
 - Data tools: REQ-002. Admin console and stored runs: REQ-003. Semantic search: REQ-004.
-- Sign-in. The MVP is protected by the per-IP limit, Cloud Run's maximum of 3 instances and the
-  $5 monthly OpenAI cap (ADR-0006, ADR-0007).
+- Sign-in. The owner accepted an MVP without sign-in; it is protected by the per-IP limit, Cloud
+  Run's maximum of 3 instances and the $5 monthly OpenAI cap (ADR-0006, ADR-0007). Sign-in is a
+  later requirement, due before the link is shared publicly.
 - Serving through Firebase Hosting at `skillup-3fc42.web.app/v2` (phase 2, ADR-0011).
 
 ## Open questions
-- Is an MVP without sign-in acceptable until the link is shared publicly?
-- Which OpenAI snapshot is the default? The cheapest one that passes REQ-002's evals.
+None.

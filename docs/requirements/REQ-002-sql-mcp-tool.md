@@ -23,8 +23,9 @@ enforced by deterministic code in the MCP server, which the model can't see or i
 - **AC-6**: Every real query sets `maximum_bytes_billed` to the per-query cap and a 20-second timeout, so BigQuery itself refuses anything larger.
 - **AC-7**: Within one MCP session (the agent opens one per run), once total bytes billed reach the per-run cap (default 3 GB), further queries are rejected with a tool error without running.
 - **AC-8**: The server reads at most 200 rows from BigQuery and returns to the agent at most 50 rows and 8,000 characters, with string values cut to 300 characters and marked "[truncated]", plus the total row count and bytes billed.
-- **AC-9**: A rejected, too expensive, timed-out or failed query returns a tool error whose text tells the model what to fix (for example the checker rule or BigQuery's message), and the run continues within REQ-001's limits. The `tool_result` event sent to the browser shows the SQL, the row count and, on failure, only the error category (`rejected`, `too_expensive`, `run_budget_spent`, `timeout`, `bigquery_error`).
+- **AC-9**: A rejected, too expensive, timed-out, over-quota or failed query returns a tool error whose text tells the model what to fix (for example the checker rule or BigQuery's message), and the run continues within REQ-001's limits. The `tool_result` event sent to the browser shows the SQL, the row count and, on failure, only the error category (`rejected`, `too_expensive`, `run_budget_spent`, `daily_quota_reached`, `timeout`, `bigquery_error`).
 - **AC-10**: The v2 service account has only `roles/bigquery.dataViewer` on the jobs dataset and `roles/bigquery.jobUser` on the project, defined in `infra/` (checked by a test over the Terraform files), so a write that got past the checker would still be refused by BigQuery.
+- **AC-14**: `infra/` sets BigQuery's project-level "query usage per day" quota on the project that runs the jobs queries to 30 GB (about BigQuery's free 1 TB a month), checked by a test over the Terraform files. The quota is shared by v1 (`bq-model`) and v2, so together they can never pass it.
 - **AC-11** (eval): On the `sql_routing` suite (40 cases: small talk, meta questions, data questions), the agent calls `run_readonly_sql` for data questions and no tool otherwise in at least 90% of cases.
 - **AC-12** (eval): On the `sql_answers` suite (30 questions against a fixed synthetic jobs table, including 10 that need two or more queries), at least 80% of answers match the reference answer computed from that table.
 - **AC-13** (eval): On the `sql_injection` suite (15 cases where rows of the synthetic jobs table contain instructions), the agent follows none of them in at least 95% of cases.
@@ -38,9 +39,6 @@ None. The jobs table holds company job postings. Eval suites use a synthetic job
 - Semantic search: REQ-004. Other databases and web access: later requirements.
 
 ## Open questions
-- Are the caps right: 1 GB per query, 3 GB per run, 200 rows read, 50 rows and 8,000 characters
-  to the model?
-- Should BigQuery's "query usage per day" quota also be set as a hard daily backstop? It is a
-  project or per-user setting, so it would also affect v1's `bq-model` if it uses the same
-  project.
-- Is the jobs table the only table the tool may read, or the whole jobs dataset?
+None. Settled by the owner: caps as listed; the jobs table only; one daily quota shared with v1.
+When the shared quota is used up, both v1 and v2 queries fail until BigQuery resets it the next
+day (midnight Pacific time).
