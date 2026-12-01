@@ -1,18 +1,12 @@
 name: Deploy
 
-# main -> staging automatically -> prod after a required reviewer approves the "prod"
-# environment (Settings -> Environments -> prod -> Required reviewers).
+# Off for the MVP: v2 is deployed by hand from Cloud Shell (ADR-0012, docs/runbook.md). This
+# runs only when started by hand and needs infra/ applied first. To switch the pipeline on, add
+# back `push: branches: [main]`: staging deploys automatically, then prod after a required
+# reviewer approves the "prod" environment.
 # Deploys the v2 service (ADR-0011) once a Dockerfile exists at the repo root. Never deploys
 # bq-model/. No database step: BigQuery is the only store for now (ADR-0010).
 on:
-  push:
-    branches: [main]
-    paths:
-      - "app/**"
-      - "migrations/**"
-      - "Dockerfile"
-      - "pyproject.toml"
-      - "uv.lock"
   workflow_dispatch:
 
 permissions:

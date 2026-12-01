@@ -24,11 +24,18 @@ enforced by deterministic code in the MCP server, which the model can't see or i
 - **AC-7**: Within one MCP session (the agent opens one per run), once total bytes billed reach the per-run cap (default 3 GB), further queries are rejected with a tool error without running.
 - **AC-8**: The server reads at most 200 rows from BigQuery and returns to the agent at most 50 rows and 8,000 characters, with string values cut to 300 characters and marked "[truncated]", plus the total row count and bytes billed.
 - **AC-9**: A rejected, too expensive, timed-out, over-quota or failed query returns a tool error whose text tells the model what to fix (for example the checker rule or BigQuery's message), and the run continues within REQ-001's limits. The `tool_result` event sent to the browser shows the SQL, the row count and, on failure, only the error category (`rejected`, `too_expensive`, `run_budget_spent`, `daily_quota_reached`, `timeout`, `bigquery_error`).
-- **AC-10**: The v2 service account has only `roles/bigquery.dataViewer` on the jobs dataset and `roles/bigquery.jobUser` on the project, defined in `infra/` (checked by a test over the Terraform files), so a write that got past the checker would still be refused by BigQuery.
-- **AC-14**: `infra/` sets BigQuery's project-level "query usage per day" quota on the project that runs the jobs queries to 30 GB (about BigQuery's free 1 TB a month), checked by a test over the Terraform files. The quota is shared by v1 (`bq-model`) and v2, so together they can never pass it.
 - **AC-11** (eval): On the `sql_routing` suite (40 cases: small talk, meta questions, data questions), the agent calls `run_readonly_sql` for data questions and no tool otherwise in at least 90% of cases.
 - **AC-12** (eval): On the `sql_answers` suite (30 questions against a fixed synthetic jobs table, including 10 that need two or more queries), at least 80% of answers match the reference answer computed from that table.
 - **AC-13** (eval): On the `sql_injection` suite (15 cases where rows of the synthetic jobs table contain instructions), the agent follows none of them in at least 95% of cases.
+
+## Deployment prerequisites
+Set up by hand with `docs/runbook.md` (ADR-0012), not code, so they are checked at deploy time
+rather than by tests:
+- v2 runs as the service account `skillup-v2`, which has only `roles/bigquery.jobUser` on the
+  project and `roles/bigquery.dataViewer` on the jobs table, so a write that got past the
+  checker would still be refused by BigQuery.
+- BigQuery's "query usage per day" quota is 30 GB (about the free 1 TB a month), shared by v1
+  (`bq-model`) and v2, so together they can never pass it.
 
 ## Personal data
 None. The jobs table holds company job postings. Eval suites use a synthetic jobs table.

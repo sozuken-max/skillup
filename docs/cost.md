@@ -6,6 +6,9 @@ Free limits change; re-check them when adding a row. Last checked: 2026-10-25.
 | Resource | Free limit | How we stay inside it | Alert |
 |---|---|---|---|
 | Cloud Run (staging + prod) | 2M requests, 180,000 vCPU-s, 360,000 GiB-s per month; 1 GB egress from North America | `--min-instances=0`, request-based billing, `--max-instances` ≤ 3 | Billing budget |
+| Cloud Build (manual `--source` deploys, ADR-0012) | Free monthly build-minutes; check the pricing page | A few deploys a month, each a few minutes | Billing budget |
+| Cloud Storage (`--source` upload bucket) | 5 GB-months in US regions only; the asia-southeast1 bucket bills a few cents at most | Source uploads are small; delete old ones if it grows | Billing budget |
+| BigQuery (jobs queries, v1 + v2) | 1 TB queries and 10 GB storage per month | Per-query 1 GB and per-run 3 GB caps (REQ-002); 30 GB/day project quota shared with v1 | Billing budget |
 | Artifact Registry | 0.5 GB storage | Cleanup policy keeps the 5 newest images and deletes untagged ones after 7 days | Billing budget |
 | Secret Manager | 6 active secret versions, 10,000 accesses per month | About 3 secrets; destroy old versions after rotating | Billing budget |
 | Cloud Storage (Terraform state) | 5 GB-months in `us-east1`, `us-west1`, `us-central1` | State bucket in `us-central1`, a few KB | Billing budget |

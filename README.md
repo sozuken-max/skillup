@@ -29,7 +29,7 @@ uv run pytest
 ```
 idea ──► /new-requirement ──► REQ-NNN.md (draft) ──► owner approves ──► issue assigned to you
      ──► /implement-req REQ-NNN ──► tagged tests first ──► code ──► PR ──► CI + Claude review
-     ──► human approval ──► merge ──► staging (auto) ──► prod (owner approves)
+     ──► human approval ──► merge ──► owner deploys by hand (docs/runbook.md, ADR-0012)
 ```
 - **Requirements** are Markdown files with numbered, testable acceptance criteria
   ([how](docs/requirements/README.md)). Tests and evals point back to them with

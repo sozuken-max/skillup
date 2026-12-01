@@ -1,12 +1,46 @@
 # Runbook
 
+## Deploy v2 (manual, MVP)
+v2 is deployed by hand from Cloud Shell until the automated pipeline is switched on (ADR-0012).
+Replace `<PROJECT>` with the project ID, `<JOBS_TABLE>` with `dataset.table` of the jobs table.
+
+**Once: set up**
+```bash
+export PROJECT=<PROJECT> REGION=asia-southeast1
+export SA=skillup-v2@$PROJECT.iam.gserviceaccount.com
+gcloud config set project $PROJECT
+
+# The only identity v2 runs as: may run queries, may read the jobs table, nothing else.
+gcloud iam service-accounts create skillup-v2 --display-name "SkillUp v2 (read-only)"
+gcloud projects add-iam-policy-binding $PROJECT --member serviceAccount:$SA \
+  --role roles/bigquery.jobUser --condition None
+bq add-iam-policy-binding --member serviceAccount:$SA --role roles/bigquery.dataViewer \
+  $PROJECT:<JOBS_TABLE>
+```
+Also once, in the console:
+- **Billing → Budgets & alerts:** a monthly budget with email alerts (for example $1 and $5).
+- **IAM & Admin → Quotas:** BigQuery API, "Query usage per day", set to 30 GB (shared with v1).
+- **Artifact Registry → `cloud-run-source-deploy`** (exists after the first deploy): add a
+  cleanup policy that keeps the 5 newest images, so storage stays inside the free 0.5 GB.
+
+**Each deploy** (from an up-to-date checkout of `main` whose CI and `Image` checks are green)
+```bash
+git pull
+gcloud run deploy skillup-v2 --source . --region $REGION --service-account $SA \
+  --min-instances 0 --max-instances 3 --cpu 1 --memory 512Mi --allow-unauthenticated \
+  --set-env-vars ENVIRONMENT=prod,APP_VERSION=$(git rev-parse --short HEAD)
+curl --fail "$(gcloud run services describe skillup-v2 --region $REGION \
+  --format 'value(status.url)')/v2/healthz"
+```
+The health check prints `{"status":"ok","version":"<commit>"}` with the commit you deployed.
+
 ## Roll back a bad deploy
 Cloud Run keeps earlier revisions. Send all traffic back to the previous one:
 ```
-gcloud run revisions list --service skillup-v2-prod --region $REGION
-gcloud run services update-traffic skillup-v2-prod --region $REGION --to-revisions <REVISION>=100
+gcloud run revisions list --service skillup-v2 --region $REGION
+gcloud run services update-traffic skillup-v2 --region $REGION --to-revisions <REVISION>=100
 ```
-Then revert the PR on `main` so the next deploy doesn't bring it back.
+Then revert the change on `main` so the next deploy doesn't bring it back.
 
 ## Restore the database
 Neon's free plan keeps 6 hours of history.
