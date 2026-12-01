@@ -1,0 +1,20 @@
+# Mya's agent settings (REQ-001). Edit and deploy to change them; no code change needed.
+# Each value has a hard ceiling in app/modules/chat/config.py; startup fails if one is exceeded.
+
+# Must be a dated snapshot from MODEL_PRICES in app/modules/chat/config.py.
+model: gpt-4o-mini-2024-07-18
+
+limits:
+  run_seconds: 45          # whole run, start to answer (ceiling 55; Firebase Hosting cuts at 60)
+  llm_calls: 6             # model calls per run (ceiling 12)
+  tool_calls: 8            # tool calls per run (ceiling 20)
+  total_tokens: 30000      # input + output tokens per run (ceiling 100000)
+  cost_usd: 0.02           # estimated model cost per run (ceiling 0.10)
+  max_output_tokens: 800   # per model call (ceiling 2000)
+  tool_timeout_seconds: 20 # per tool call (ceiling 30)
+
+# Chat runs a client IP may start per hour, per Cloud Run instance.
+runs_per_hour_per_ip: 20
+
+# MCP servers whose tools Mya may use (names from app/mcp_servers). REQ-002 adds jobs_bq.
+servers: []

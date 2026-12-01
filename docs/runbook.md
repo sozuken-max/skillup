@@ -25,13 +25,15 @@ Also once, in the console:
 - **Artifact Registry → `cloud-run-source-deploy`** (exists after the first deploy): add a
   cleanup policy that keeps the 5 newest images, so storage stays inside the free 0.5 GB.
 
-The OpenAI key already exists in Secret Manager as `openai-api-key` (v1 uses it). When REQ-001
-needs it, let v2 read it and pass it in:
+The OpenAI key already exists in Secret Manager as `openai-api-key` (v1 uses it). Chat (REQ-001)
+needs it: let v2 read it and attach it to the service once. Later deploys keep it.
 ```bash
 gcloud secrets add-iam-policy-binding openai-api-key --member serviceAccount:$SA \
   --role roles/secretmanager.secretAccessor
-# then add to the deploy command: --set-secrets OPENAI_API_KEY=openai-api-key:latest
+gcloud run services update skillup-v2 --region $REGION \
+  --set-secrets OPENAI_API_KEY=openai-api-key:latest
 ```
+Without it the page loads but every chat ends with "Sorry, something went wrong".
 
 **Automatic deploys.** A Cloud Build trigger deploys every push to `main` that changes v2 files,
 using `cloudbuild.yaml` (build, deploy, `/v2/healthz` check). See it under Cloud Build →

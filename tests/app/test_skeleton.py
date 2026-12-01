@@ -37,7 +37,7 @@ def test_index_serves_the_v2_page(client: TestClient) -> None:
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("text/html")
     assert response.headers["cache-control"] == "no-store"
-    assert "SkillUp v2" in response.text
+    assert 'id="chat-form"' in response.text
 
 
 @pytest.mark.parametrize("path", ["/healthz", "/readyz", "/api/chat"])
@@ -54,7 +54,7 @@ def test_root_redirects_to_v2(client: TestClient) -> None:
 def test_v2_without_trailing_slash_reaches_the_page(client: TestClient) -> None:
     response = client.get("/v2")
     assert response.status_code == 200
-    assert "SkillUp v2" in response.text
+    assert 'id="chat-form"' in response.text
 
 
 def test_docs_only_outside_deployed_environments() -> None:
