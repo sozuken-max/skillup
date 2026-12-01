@@ -15,8 +15,8 @@ take the next number, open a PR. Small, reversible choices don't need an ADR.
 | [0008](0008-agent-over-mcp-tools.md) | Chat agent reaches data only through MCP tool servers, in-process first | Proposed |
 | [0009](0009-agent-config-and-run-records.md) | Prompts and limits as files with versioned production overrides; stored agent runs; admin console | Proposed |
 | [0010](0010-bigquery-only-until-user-data.md) | BigQuery is the only data store until user data; Neon deferred; CVs in memory only | Proposed |
+| [0011](0011-v2-separate-from-v1.md) | v2 is a separate path at /v2 on the existing site; v1 and `bq-model` frozen | Proposed |
 
 **Open decisions** (take an ADR when the first requirement needs them):
 - Where job and course data come from: job board APIs, partner feeds or scraping (check each
   site's terms first).
-- Frontend hosting and how it talks to the API.

@@ -5,18 +5,17 @@
 - **Deciders:** @sozuken-max
 
 ## Context
-The chatbot "Mya" lives in `bq-model/`, a separate Flask service. It runs a fixed pipeline: one
+In v1, the chatbot "Mya" lives in `bq-model/`, a separate Flask service. It runs a fixed pipeline: one
 LLM call writes BigQuery SQL (or a canned reply), a keyword blocklist checks it, BigQuery runs it,
 an optional "broaden" retry runs, and a second LLM call summarises the rows. The model cannot
 choose tools, call more than one, or use any source but one table. Adding web access, a semantic
 search store or the app's own database would mean rewriting that pipeline each time. The SQL
 guard is a keyword list with no bytes cap, which conflicts with ADR-0007.
 
-`bq-model/` must not be edited (CLAUDE.md), so any change is a new build.
+v2 is built separately in this repo and doesn't change or depend on v1 (ADR-0011).
 
 ## Decision
-- **Build the chat agent in `app/`**, in parallel with `bq-model`, and retire `bq-model` once
-  the frontend has switched over (an owner-labelled PR).
+- **Build the chat agent in `app/`** as part of v2 (ADR-0011).
 - **Agent loop** in `app/modules/chat/`: the LLM is offered a list of tools, it either answers or
   calls tools, the results are added to the conversation, and this repeats until it answers or a
   limit is hit (steps, tool calls, tokens, wall-clock time, estimated cost). Limits have defaults
@@ -40,18 +39,17 @@ guard is a keyword list with no bytes cap, which conflicts with ADR-0007.
   - `jobs_bq` (REQ-001): `search_jobs` (structured, parameterised SQL), `job_stats`,
     `run_readonly_sql` (parsed with sqlglot, single SELECT, allowed table only, dry run,
     `maximum_bytes_billed`), and the schema plus column notes as a resource. The column notes
-    are copied from `bq-model/schema_glossary.py`, not imported.
+    start from what v1 learned about the jobs table, copied into v2, never imported.
   - `jobs_semantic` (REQ-003): semantic job search with BigQuery's `AI.SEARCH` over embeddings
     that BigQuery generates and keeps in sync (ADR-0010).
   - Later, each with its own requirement: `web` (search and fetch), `app_db` (courses, skills,
     user profile).
-- **Frontend contract:** the chat endpoint streams the same newline-delimited JSON `stage`
-  events as `bq-model` (`done` and `error` keep their shape), so `app.js` can switch by changing
-  one URL.
+- **API contract:** v2 defines its own chat event stream at `/v2/api/chat` (REQ-001), with no
+  compatibility with v1's formats.
 
 ## Consequences
 - Adding a data source means writing one MCP server and enabling it in config; the agent, the
-  LLM wrapper and the frontend contract don't change.
+  LLM wrapper and the API contract don't change.
 - More LLM calls per question than today in the worst case, bounded by the step and cost limits.
   Simple questions take one or two calls, as today.
 - New runtime dependencies (each with its reason in the PR): `fastapi`, `uvicorn`, `pydantic`

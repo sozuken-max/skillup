@@ -4,7 +4,10 @@ A career portal backend: match users to jobs based on their CV and goals, identi
 and recommend courses to close them. This repo is being rebuilt from scratch; it currently holds
 the **foundation** (rules, automation, infrastructure) and no product code yet.
 
-`bq-model/` is a separate live Cloud Run service. Its deploy depends on its path. Leave it alone.
+**v1 and v2.** v1 is the live site at `https://skillup-3fc42.web.app` backed by `bq-model/`, a
+separate Cloud Run service whose deploy depends on its path: leave it alone. Everything new is
+v2, built in this repo and served under `https://skillup-3fc42.web.app/v2/`
+([ADR-0011](docs/adr/0011-v2-separate-from-v1.md)). v2 never depends on v1's API or formats.
 
 ## How we work (10-minute onboarding)
 

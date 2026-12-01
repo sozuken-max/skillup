@@ -27,7 +27,7 @@ another secret and another region to keep aligned, for data that BigQuery handle
   - **Semantic job search** (REQ-003): a `job_search` table with listing ID, the text to embed and
     filter columns, filled from the jobs table by a scheduled `MERGE`, with an embedding column
     that BigQuery generates and keeps in sync. The live jobs table is not changed, because
-    `bq-model` reads its schema into its prompt.
+    v1 (`bq-model`) reads its schema into its prompt (ADR-0011).
 - **Amends ADR-0003:** Neon is deferred, not rejected. It comes back, with its own ADR, when a
   requirement needs to store user accounts, CVs, or other relational data with transactions.
 - **Amends ADR-0006 for job listings only:** embeddings of job listings are generated inside

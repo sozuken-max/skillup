@@ -37,8 +37,9 @@ logs and traces carry IDs only.
   user's account, readable only by admins, and kept out of logs and Cloud Trace, which still
   carry IDs only. CV text never goes into run records: once CV features exist, a tool that reads
   a CV returns a document ID in the record instead of the text.
-- **Admin console** at `/admin`, served by the same FastAPI app as server-rendered pages (Jinja2
-  and htmx, no frontend build). Sign-in is Firebase (ADR-0004). Access needs the custom claim
+- **Admin console** at `/v2/admin` (ADR-0011), served by the same FastAPI app as server-rendered
+  pages (Jinja2 and htmx, no frontend build). Sign-in is Firebase (ADR-0004), carried in the
+  `__session` cookie because Firebase Hosting forwards no other cookie. Access needs the custom claim
   `admin: true`, granted only by the owner with a script.
 
 ## Consequences
