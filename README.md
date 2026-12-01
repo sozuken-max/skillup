@@ -28,7 +28,7 @@ uv run pytest
 **3. The flow for any change**
 ```
 idea ──► /new-requirement ──► REQ-NNN.md (draft) ──► owner approves ──► issue assigned to you
-     ──► /implement-req REQ-NNN ──► tagged tests first ──► code ──► PR ──► CI + Claude review
+     ──► /implement-req REQ-NNN ──► tagged tests first ──► code ──► PR ──► CI + AI review
      ──► human approval ──► merge ──► owner deploys by hand (docs/runbook.md, ADR-0012)
 ```
 - **Requirements** are Markdown files with numbered, testable acceptance criteria
@@ -41,7 +41,7 @@ idea ──► /new-requirement ──► REQ-NNN.md (draft) ──► owner app
 
 **4. What CI checks on every PR:** formatting, lint, types, tests, 80% coverage on changed lines,
 requirement traceability, cost guardrails, dependency vulnerabilities, and that `bq-model/` is
-untouched. Claude reviews the PR once when it's ready for review. Evals (real LLM calls) run only
+untouched. OpenAI reviews the PR once when it's ready for review (`ai-review` label for another pass; advisory). Evals (real LLM calls) run only
 with the `run-evals` label.
 
 **5. Cost.** Everything runs free at idle ([ADR-0007](docs/adr/0007-free-at-idle.md),
@@ -69,8 +69,8 @@ bq-model/            live BigQuery query service (separate deploy, do not touch)
 - GitHub → Settings:
   - Branch ruleset on `main`: require PRs, 1 approval, code owner review, and the `checks` and
     `infra` status checks; block force pushes.
-  - Secrets: `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`) and `OPENAI_API_KEY` (for evals).
-  - Labels: `run-evals`, `claude-review`, `bq-model-change`, `work-item`.
+  - Secrets: `OPENAI_API_KEY`, a CI-only key in the same OpenAI project (AI review and evals).
+  - Labels: `run-evals`, `ai-review`, `bq-model-change`, `work-item`.
   - Install the Claude GitHub App (`/install-github-app` in Claude Code).
 - OpenAI: set a $5 hard monthly limit and a $3 alert on the project.
 
