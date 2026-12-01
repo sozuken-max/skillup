@@ -24,6 +24,13 @@ and its access model is hard to verify for a one-person MVP. None of it has been
   usually has broad edit rights.
 - **Set by hand in the console:** a billing budget with email alerts, and BigQuery's
   "query usage per day" quota of 30 GB (shared with v1, REQ-002).
+- **Update: merges to `main` deploy automatically through Cloud Build**, still without Terraform.
+  A Cloud Build trigger on this repo, created from the Cloud Run console ("Connect to repo"),
+  runs `cloudbuild.yaml` on pushes to `main` that change v2 files only (included files:
+  `app/**`, `Dockerfile`, `.dockerignore`, `pyproject.toml`, `uv.lock`, `cloudbuild.yaml`). It
+  builds the image, replaces only the image and `APP_VERSION`, and checks `/v2/healthz`. v1's own
+  trigger includes only `bq-model/**`, so neither deploys on the other's changes. The manual
+  command stays for the first deploy and as a fallback.
 - **`deploy.yml` runs only when started by hand** (`workflow_dispatch`), so merges don't show
   failing deploys. `infra/` stays in the repo, unused, for when the pipeline is switched on.
 - **Checks before each deploy stay the same:** every CI check is green on `main`, and the

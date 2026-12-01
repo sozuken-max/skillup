@@ -33,7 +33,14 @@ gcloud secrets add-iam-policy-binding openai-api-key --member serviceAccount:$SA
 # then add to the deploy command: --set-secrets OPENAI_API_KEY=openai-api-key:latest
 ```
 
-**Each deploy** (from an up-to-date checkout of `main` whose CI and `Image` checks are green)
+**Automatic deploys.** A Cloud Build trigger deploys every push to `main` that changes v2 files,
+using `cloudbuild.yaml` (build, deploy, `/v2/healthz` check). See it under Cloud Build →
+History. Trigger settings (Cloud Build → Triggers): branch `^main$`; included files `app/**`,
+`Dockerfile`, `.dockerignore`, `pyproject.toml`, `uv.lock`, `cloudbuild.yaml`; configuration
+"Cloud Build configuration file" at `/cloudbuild.yaml`. v1's trigger must include only
+`bq-model/**`.
+
+**Manual deploy** (first deploy, or if the trigger is broken; from an up-to-date `main`)
 ```bash
 export PROJECT=skillup-506706 REGION=asia-southeast1
 export SA=skillup-v2@$PROJECT.iam.gserviceaccount.com
