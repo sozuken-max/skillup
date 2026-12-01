@@ -1,7 +1,7 @@
 ---
 id: REQ-002
 title: Read-only SQL MCP tool with server-side guard and cost limits
-status: draft        # draft | approved | deprecated
+status: approved        # draft | approved | deprecated
 owner: "@sozuken-max"
 issue: 23            # GitHub issue number that tracks the work
 ---
