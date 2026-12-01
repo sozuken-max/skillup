@@ -2,15 +2,14 @@
 
 ## Deploy v2 (manual, MVP)
 v2 is deployed by hand from Cloud Shell until the automated pipeline is switched on (ADR-0012).
-Replace `<PROJECT>` with the project that runs Cloud Run, and `<JOBS_TABLE>` with the jobs table
-as `project:dataset.table`. Both are in v1's settings:
-`gcloud run services describe bq-model --region asia-southeast1 --format 'yaml(spec.template.spec.containers[0].env)'`
-(`BQ_PROJECT_ID`, `BQ_DATASET_ID`, `BQ_TABLE_ID`).
+Project `skillup-506706`; jobs table `skillup-506706:databricks_mcf_jobs.mcf_jobs` (the same
+table v1's `bq-model` reads).
 
 **Once: set up**
 ```bash
-export PROJECT=<PROJECT> REGION=asia-southeast1
-export SA=skillup-v2@$PROJECT.iam.gserviceaccount.com JOBS_TABLE=<JOBS_TABLE>
+export PROJECT=skillup-506706 REGION=asia-southeast1
+export SA=skillup-v2@$PROJECT.iam.gserviceaccount.com
+export JOBS_TABLE=skillup-506706:databricks_mcf_jobs.mcf_jobs
 gcloud config set project $PROJECT
 
 # The only identity v2 runs as: may run queries, may read the jobs table, nothing else.
@@ -26,8 +25,18 @@ Also once, in the console:
 - **Artifact Registry → `cloud-run-source-deploy`** (exists after the first deploy): add a
   cleanup policy that keeps the 5 newest images, so storage stays inside the free 0.5 GB.
 
+The OpenAI key already exists in Secret Manager as `openai-api-key` (v1 uses it). When REQ-001
+needs it, let v2 read it and pass it in:
+```bash
+gcloud secrets add-iam-policy-binding openai-api-key --member serviceAccount:$SA \
+  --role roles/secretmanager.secretAccessor
+# then add to the deploy command: --set-secrets OPENAI_API_KEY=openai-api-key:latest
+```
+
 **Each deploy** (from an up-to-date checkout of `main` whose CI and `Image` checks are green)
 ```bash
+export PROJECT=skillup-506706 REGION=asia-southeast1
+export SA=skillup-v2@$PROJECT.iam.gserviceaccount.com
 git pull
 gcloud run deploy skillup-v2 --source . --region $REGION --service-account $SA \
   --min-instances 0 --max-instances 3 --cpu 1 --memory 512Mi --allow-unauthenticated \

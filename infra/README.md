@@ -16,7 +16,7 @@ Needs `gcloud`, Terraform ≥ 1.14 and Owner on the project plus Billing Account
 (or Costs Manager) on the billing account.
 
 ```bash
-PROJECT=skillup-3fc42          # confirm the project ID
+PROJECT=skillup-506706         # Google Cloud project (the Firebase project is skillup-3fc42)
 gcloud auth application-default login
 gcloud config set project $PROJECT
 
