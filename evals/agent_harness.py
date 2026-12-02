@@ -14,7 +14,7 @@ from app.mcp_servers.jobs_bq.server import build_server
 from app.mcp_servers.jobs_bq.settings import JobsBqSettings
 from app.modules.chat.agent import run_agent
 from app.modules.chat.config import ModelOption, load_agent_config
-from app.modules.chat.llm import Llm, OpenAiLlm
+from app.modules.chat.llm import Llm, build_llm
 from app.modules.chat.prompts import load_prompts
 from evals.jobs_fixture import DuckDbRunner, rows
 
@@ -38,7 +38,7 @@ def make_llm() -> Llm:
     from openai import AsyncOpenAI
 
     option = eval_option()
-    return OpenAiLlm(AsyncOpenAI(api_key=key), option.model, option.reasoning_effort)
+    return build_llm(AsyncOpenAI(api_key=key), option.model, option.reasoning_effort)
 
 
 def ask(question: str, injections: bool = False, llm: Llm | None = None) -> list[Event]:

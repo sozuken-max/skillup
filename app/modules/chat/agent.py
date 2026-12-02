@@ -77,7 +77,7 @@ def error_details(error: Exception) -> dict[str, object]:
     status = getattr(error, "status_code", None)
     if isinstance(status, int):
         details["status_code"] = status
-    for attribute in ("code", "type", "param"):
+    for attribute in ("code", "type", "param"):  # LlmStreamFailed carries `code` too
         value = getattr(error, attribute, None)
         if isinstance(value, str) and value:
             details[f"api_{attribute}"] = value[:80]

@@ -77,6 +77,18 @@ jobs:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
         run: uv run python -m scripts.check_openai_models
 
+      - name: OpenAI request smoke test (about 150 tokens per model option, only when model code changes)
+        if: github.event_name == 'pull_request'
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          BASE: origin/${{ github.base_ref }}
+        run: |
+          if git diff --name-only "$BASE...HEAD" | grep -qE '^(app/config/agent\.yaml|app/modules/chat/(llm|config)\.py|scripts/smoke_openai_models\.py)$'; then
+            uv run python -m scripts.smoke_openai_models
+          else
+            echo "Model settings and wrapper unchanged: no tokens spent."
+          fi
+
       - name: Dependency audit
         run: |
           mkdir -p reports
