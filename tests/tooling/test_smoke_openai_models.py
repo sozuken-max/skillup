@@ -60,7 +60,10 @@ def test_an_api_rejection_fails_with_its_details(capsys: pytest.CaptureFixture[s
 
     assert smoke.main(make) == 1
     out = capsys.readouterr().out
-    assert "::error::deep (gpt-6.2-sol): Rejected status_code=400 param=reasoning_effort" in out
+    assert (
+        "::error::deep (gpt-6.2-sol): Rejected status_code=400 param=reasoning_effort "
+        "Unsupported parameter with tools"
+    ) in out
 
 
 def test_a_stream_without_a_reply_fails() -> None:
@@ -76,7 +79,7 @@ def test_a_stream_without_a_reply_fails() -> None:
             yield TextDelta("x")
 
     assert smoke.check(lambda option: Silent()) == [
-        f"{o}: RuntimeError"
+        f"{o}: RuntimeError no reply"
         for o in ("fast (gpt-6-luna)", "reasoning (gpt-5.6-luna)", "deep (gpt-6.2-sol)")
     ]
 
@@ -102,3 +105,25 @@ def test_with_a_key_it_builds_the_same_wrappers_as_mya(monkeypatch: pytest.Monke
     monkeypatch.setattr(smoke, "check", capture)
     assert smoke.main() == 0
     assert [type(llm) for llm in built] == [OpenAiLlm, OpenAiResponsesLlm, OpenAiResponsesLlm]
+
+
+def test_all_options_share_one_event_loop() -> None:
+    import asyncio
+
+    loops: list[int] = []
+
+    class LoopRecorder:
+        model = "m"
+
+        async def stream(
+            self,
+            messages: list[dict[str, Any]],
+            tools: list[dict[str, Any]],
+            max_output_tokens: int,
+        ) -> AsyncIterator[TextDelta | LlmReply]:
+            loops.append(id(asyncio.get_running_loop()))
+            yield LlmReply("ok", (), 1, 1)
+
+    assert smoke.check(lambda option: LoopRecorder()) == []
+    assert len(loops) == 3
+    assert len(set(loops)) == 1

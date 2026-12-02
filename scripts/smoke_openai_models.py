@@ -67,10 +67,16 @@ async def _ask(llm: Llm) -> LlmReply:
 
 
 def check(make_llm: LlmFactory) -> list[str]:
+    # One event loop for all options: an HTTP client's pooled connections belong to the loop
+    # that opened them, so a fresh loop per option breaks the client (as Mya's server never does).
+    return anyio.run(_check_all, make_llm)
+
+
+async def _check_all(make_llm: LlmFactory) -> list[str]:
     problems: list[str] = []
     for option in load_agent_config().models:
         try:
-            reply = anyio.run(_ask, make_llm(option))
+            reply = await _ask(make_llm(option))
             tokens = reply.input_tokens + reply.output_tokens
             print(f"{option.id} ({option.model}): ok, {tokens} tokens")
         except Exception as error:
@@ -79,6 +85,8 @@ def check(make_llm: LlmFactory) -> list[str]:
                 value = getattr(error, attribute, None)
                 if value:
                     details.append(f"{attribute}={value}")
+            # The requests are synthetic, so the API's message is safe to show in CI logs.
+            details.append(str(getattr(error, "message", "") or error).splitlines()[0][:300])
             problems.append(f"{option.id} ({option.model}): {' '.join(details)}")
     return problems
 
