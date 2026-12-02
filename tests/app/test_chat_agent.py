@@ -298,3 +298,32 @@ async def test_missing_model_client_yields_the_generic_error() -> None:
             )
         ]
     assert events[-1] == {"type": "error", "message": GENERIC_ERROR, "run_id": "run-1"}
+
+
+class FakeApiError(Exception):
+    """Shaped like openai.APIStatusError: status code plus fixed error labels."""
+
+    status_code = 400
+    code = "unsupported_parameter"
+    type = "invalid_request_error"
+    param = "reasoning_effort"
+
+
+@pytest.mark.req("REQ-001.AC-10")
+async def test_api_failures_log_status_and_error_labels_but_no_message(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    async def reject(_: int) -> None:
+        raise FakeApiError("Unsupported value in message: 'my private question'")
+
+    with caplog.at_level(logging.INFO):
+        events = await run(
+            FakeLlm([answer("never")], on_call=reject), message="my private question"
+        )
+    assert events[-1]["message"] == GENERIC_ERROR
+    line = vars(next(r for r in caplog.records if r.getMessage() == "run_failed"))
+    assert line["error_type"] == "FakeApiError"
+    assert (line["status_code"], line["api_code"]) == (400, "unsupported_parameter")
+    assert (line["api_type"], line["api_param"]) == ("invalid_request_error", "reasoning_effort")
+    formatted = "\n".join(JsonFormatter().format(r) for r in caplog.records)
+    assert "private" not in formatted

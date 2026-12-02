@@ -65,9 +65,23 @@ async def run_agent(
         logger.info("run_limit", extra={"run_id": run_id, "limit": limit.limit})
         yield _done(run_id, prompts.limit_reached, f"limit_{limit.limit}")
     except Exception as error:
-        # Only the type: exception text can echo request content or credentials.
-        logger.error("run_failed", extra={"run_id": run_id, "error_type": type(error).__name__})
+        logger.error("run_failed", extra={"run_id": run_id, **error_details(error)})
         yield {"type": "error", "message": GENERIC_ERROR, "run_id": run_id}
+
+
+def error_details(error: Exception) -> dict[str, object]:
+    """What a failure log may say: the exception type and, for API errors (e.g. OpenAI's), the
+    HTTP status and the API's error code, type and parameter name. These are fixed labels; the
+    error message is never logged, because it can echo request content or credentials."""
+    details: dict[str, object] = {"error_type": type(error).__name__}
+    status = getattr(error, "status_code", None)
+    if isinstance(status, int):
+        details["status_code"] = status
+    for attribute in ("code", "type", "param"):
+        value = getattr(error, attribute, None)
+        if isinstance(value, str) and value:
+            details[f"api_{attribute}"] = value[:80]
+    return details
 
 
 async def _loop(
