@@ -8,6 +8,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, FastAPI, Request, Response
 from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
 from openai import AsyncOpenAI
 
 from app.core.config import Settings, load_settings
@@ -95,6 +96,9 @@ def create_app(
         return HTMLResponse(html, headers=NO_STORE)
 
     app.include_router(router)
+    # The page's two libraries (Markdown and its sanitizer), served by v2 itself so the page never
+    # loads anything from elsewhere (REQ-001 AC-14, REQ-007).
+    app.mount(f"{PREFIX}/vendor", StaticFiles(directory=STATIC_DIR / "vendor"), name="vendor")
     app.include_router(
         build_router(
             ChatService(

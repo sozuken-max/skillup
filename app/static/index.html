@@ -145,7 +145,26 @@
       background: var(--bg); border: 1px solid var(--line); font: 12px/1.45 ui-monospace,
       SFMono-Regular, Menlo, monospace; color: var(--mute); white-space: pre-wrap;
       overflow-wrap: anywhere; max-height: 7.5em; overflow-y: auto; }
-    .answer { padding-top: 3px; }
+    .answer { padding-top: 3px; white-space: normal; }
+    /* Formatted answers (REQ-007): Markdown rendered and sanitized. */
+    .answer > :first-child { margin-top: 0; }
+    .answer > :last-child { margin-bottom: 0; }
+    .answer p, .answer ul, .answer ol, .answer pre, .answer blockquote { margin: 0 0 10px; }
+    .answer ul, .answer ol { padding-left: 22px; }
+    .answer h1, .answer h2, .answer h3, .answer h4 { margin: 14px 0 6px; font-size: 15px; }
+    .answer a { color: var(--accent); }
+    .answer code { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; padding: 1px 4px;
+      border-radius: 4px; background: var(--bg); }
+    .answer pre { padding: 8px 10px; border-radius: 8px; background: var(--bg); overflow-x: auto; }
+    .answer pre code { padding: 0; }
+    .answer blockquote { padding-left: 10px; border-left: 3px solid var(--line); color: var(--mute); }
+    .answer .table-wrap { margin: 0 0 10px; overflow-x: auto; border: 1px solid var(--line);
+      border-radius: 10px; background: var(--panel); }
+    .answer table { border-collapse: collapse; width: 100%; font-size: 14px; }
+    .answer th, .answer td { padding: 7px 10px; text-align: left; border-bottom: 1px solid var(--line);
+      overflow-wrap: normal; }
+    .answer th { background: var(--bg); font-weight: 600; white-space: nowrap; }
+    .answer tr:last-child td { border-bottom: 0; }
     .answer.pending { color: var(--faint); }
     .thinking i { display: inline-block; width: 4px; height: 4px; margin-left: 3px; border-radius: 50%;
       background: currentColor; animation: blink 1.2s infinite; }
@@ -274,6 +293,8 @@
     </div>
   </div>
 
+  <script src="/v2/vendor/marked.umd.js"></script>
+  <script src="/v2/vendor/purify.min.js"></script>
   <script>
   {
     // Features not built yet stay in the page, hidden, until their requirement turns them on.
@@ -293,6 +314,27 @@
       server: "Something went wrong on our side. Please try again.",
       drop: "Connection lost before Mya finished. Check your connection and try again.",
     };
+    // Answers are Markdown, shown as formatting. Model output is untrusted (it can echo job data),
+    // so the HTML is sanitized to a few harmless tags before it is shown (REQ-007).
+    const SAFE = {
+      ALLOWED_TAGS: ["p", "br", "strong", "b", "em", "i", "del", "ul", "ol", "li", "h1", "h2", "h3",
+        "h4", "blockquote", "code", "pre", "hr", "a", "table", "thead", "tbody", "tr", "th", "td"],
+      ALLOWED_ATTR: ["href", "title", "align"],
+      ALLOWED_URI_REGEXP: /^(?:https?:|mailto:)/i,
+    };
+    DOMPurify.addHook("afterSanitizeAttributes", (node) => {
+      if (node.tagName === "A") { node.target = "_blank"; node.rel = "noopener noreferrer nofollow"; }
+    });
+    function render(el, markdown) {
+      el.raw = markdown;
+      el.innerHTML = DOMPurify.sanitize(marked.parse(markdown, { gfm: true, breaks: true }), SAFE);
+      for (const table of el.querySelectorAll("table")) {
+        const wrap = document.createElement("div");
+        wrap.className = "table-wrap";
+        table.replaceWith(wrap);
+        wrap.append(table);
+      }
+    }
     const THINKING = '<span class="thinking">Thinking<i></i><i></i><i></i></span>';
     // Friendly names for tool steps; unknown tools show their MCP name and arguments.
     const TOOL_LABELS = { jobs_bq__run_readonly_sql: "Querying the jobs database" };
@@ -374,13 +416,13 @@
       } else if (event.type === "answer_delta") {
         if (answer.classList.contains("pending")) {
           answer.classList.remove("pending");
-          answer.textContent = "";
+          answer.raw = "";
         }
-        answer.textContent += event.text;
+        render(answer, answer.raw + event.text);
       } else if (event.type === "tool_call") {
         // Text written before a tool call is Mya thinking aloud, not her answer (REQ-005 AC-3).
-        if (!answer.classList.contains("pending") && answer.textContent.trim()) {
-          addStep(steps, answer.textContent.trim(), "thought");
+        if (!answer.classList.contains("pending") && (answer.raw || "").trim()) {
+          addStep(steps, answer.raw.trim(), "thought");
         }
         answer.classList.add("pending");
         answer.innerHTML = THINKING;
@@ -401,7 +443,7 @@
         }
       } else if (event.type === "done") {
         answer.classList.remove("pending");
-        answer.textContent = event.answer;
+        render(answer, event.answer);
         history.push({ role: "user", content: text }, { role: "assistant", content: event.answer });
         return "done";
       } else if (event.type === "error") {
