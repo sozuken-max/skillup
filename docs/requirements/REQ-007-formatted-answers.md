@@ -1,7 +1,7 @@
 ---
 id: REQ-007
 title: Answers show as formatted Markdown, sanitized
-status: draft        # draft | approved | deprecated
+status: approved        # draft | approved | deprecated
 owner: "@sozuken-max"
 issue: 30            # GitHub issue number that tracks the work
 ---
