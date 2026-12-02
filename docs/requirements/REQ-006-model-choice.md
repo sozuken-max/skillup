@@ -1,7 +1,7 @@
 ---
 id: REQ-006
 title: Users choose Mya's model, including reasoning models
-status: draft        # draft | approved | deprecated
+status: approved       # draft | approved | deprecated
 owner: "@sozuken-max"
 issue: 25            # GitHub issue number that tracks the work
 ---
