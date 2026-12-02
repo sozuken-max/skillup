@@ -17,6 +17,7 @@ take the next number, open a PR. Small, reversible choices don't need an ADR.
 | [0010](0010-bigquery-only-until-user-data.md) | BigQuery is the only data store until user data; Neon deferred; CVs in memory only | Proposed |
 | [0011](0011-v2-separate-from-v1.md) | v2 is separate from v1, served from Cloud Run under /v2; Firebase Hosting in phase 2 | Proposed |
 | [0012](0012-manual-deploy-for-mvp.md) | Deploy the v2 MVP by hand from Cloud Shell; Terraform pipeline switched off until needed | Proposed |
+| [0013](0013-user-selectable-models.md) | Users choose from allowlisted model options (max $10 per 1M output tokens); default GPT-6 Luna | Proposed |
 
 **Open decisions** (take an ADR when the first requirement needs them):
 - Where job and course data come from: job board APIs, partner feeds or scraping (check each

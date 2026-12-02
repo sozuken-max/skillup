@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from typing import Any, cast
 
 from app.core.mcp import Toolbox, ToolOutcome
-from app.modules.chat.config import AgentConfig, Limits
+from app.modules.chat.config import AgentConfig, Limits, ModelOption
 from app.modules.chat.llm import Llm, LlmReply, TextDelta, ToolCall
 from app.modules.chat.prompts import Prompts
 
@@ -51,12 +51,15 @@ async def run_agent(
     prompts: Prompts,
     run_id: str,
     clock: Callable[[], float] = time.monotonic,
+    option: ModelOption | None = None,
 ) -> AsyncIterator[Event]:
-    yield {"type": "run", "run_id": run_id}
+    option = option or config.default_option
+    yield {"type": "run", "run_id": run_id, "model": option.id}
     try:
         if llm is None:
             raise RuntimeError("no LLM client: OPENAI_API_KEY is not set")
-        async for event in _loop(message, history, llm, toolbox, config, prompts, run_id, clock):
+        loop = _loop(message, history, llm, toolbox, config, option, prompts, run_id, clock)
+        async for event in loop:
             yield event
     except _LimitReached as limit:
         logger.info("run_limit", extra={"run_id": run_id, "limit": limit.limit})
@@ -73,6 +76,7 @@ async def _loop(
     llm: Llm,
     toolbox: Toolbox,
     config: AgentConfig,
+    option: ModelOption,
     prompts: Prompts,
     run_id: str,
     clock: Callable[[], float],
@@ -106,7 +110,7 @@ async def _loop(
         try:
             async with asyncio.timeout(remaining()):
                 # Answer text is passed on piece by piece as the model writes it (REQ-005).
-                async for item in llm.stream(messages, tools, limits.max_output_tokens):
+                async for item in llm.stream(messages, tools, option.max_output_tokens):
                     if isinstance(item, TextDelta):
                         yield {"type": "answer_delta", "text": item.text}
                     else:
@@ -115,7 +119,9 @@ async def _loop(
             raise _LimitReached("run_seconds") from None
         if reply is None:
             raise RuntimeError("the model stream ended without a reply")
-        cost = config.cost_usd(reply.input_tokens, reply.output_tokens)
+        cost = config.cost_usd(
+            option.model, reply.input_tokens, reply.output_tokens, reply.cached_input_tokens
+        )
         usage.llm_calls += 1
         usage.total_tokens += reply.input_tokens + reply.output_tokens
         usage.cost_usd += cost
@@ -124,8 +130,12 @@ async def _loop(
             extra={
                 "run_id": run_id,
                 "model": llm.model,
+                "option": option.id,
+                "reasoning_effort": option.reasoning_effort,
                 "input_tokens": reply.input_tokens,
+                "cached_input_tokens": reply.cached_input_tokens,
                 "output_tokens": reply.output_tokens,
+                "reasoning_tokens": reply.reasoning_tokens,
                 "latency_ms": round((time.monotonic() - call_started) * 1000),
                 "cost_usd": cost,
             },

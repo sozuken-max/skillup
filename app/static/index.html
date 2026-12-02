@@ -106,6 +106,12 @@
       font: inherit; font-size: 15px; color: inherit; min-height: 52px; max-height: 180px; padding: 2px 0; }
     textarea::placeholder { color: var(--faint); }
     .composer-row { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+    .picker select { font: inherit; font-size: 12px; color: var(--mute); background: var(--bg);
+      border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; max-width: 46vw;
+      cursor: pointer; }
+    .picker select:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+    .model-tag { display: inline-block; margin-bottom: 4px; font-size: 11px; color: var(--faint);
+      white-space: normal; }
     .chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; font-size: 12px;
       border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--mute);
       cursor: pointer; }
@@ -217,6 +223,10 @@
               <label for="message" hidden>Message</label>
               <textarea id="message" maxlength="2000" placeholder="Ask about job opportunities, skills in demand, salary trends or your career path…" autocomplete="off"></textarea>
               <div class="composer-row">
+                <label class="picker" title="Choose Mya's model">
+                  <span hidden>Model</span>
+                  <select id="model-select" aria-label="Model"></select>
+                </label>
                 <div class="chips">
                   <button type="button" class="chip" data-feature="cv" hidden>Attach CV</button>
                   <button type="button" class="chip" data-feature="knowledge" hidden>Enterprise knowledge</button>
@@ -355,7 +365,13 @@
     function handle(event, bubble, text) {
       const steps = bubble.querySelector(".steps");
       const answer = bubble.querySelector(".answer");
-      if (event.type === "answer_delta") {
+      if (event.type === "run" && event.model) {
+        // Which model option answered (REQ-006 AC-5).
+        const tag = document.createElement("div");
+        tag.className = "model-tag";
+        tag.textContent = modelLabels[event.model] || event.model;
+        bubble.prepend(tag);
+      } else if (event.type === "answer_delta") {
         if (answer.classList.contains("pending")) {
           answer.classList.remove("pending");
           answer.textContent = "";
@@ -407,7 +423,10 @@
         const response = await fetch(API, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ message: text, history: history.slice(-12) }),
+          body: JSON.stringify(Object.assign(
+            { message: text, history: history.slice(-12) },
+            picker.value ? { model: picker.value } : {},
+          )),
           signal,
         });
         if (!response.ok) {
@@ -470,6 +489,38 @@
         form.requestSubmit();
       }
     });
+    // Model picker (REQ-006): options come from the server; the choice is kept in this browser.
+    const picker = document.getElementById("model-select");
+    const modelLabels = {};
+    const MODEL_KEY = "mya-model";
+    function remembered() {
+      try { return localStorage.getItem(MODEL_KEY); } catch (error) { return null; }
+    }
+    picker.addEventListener("change", () => {
+      try { localStorage.setItem(MODEL_KEY, picker.value); } catch (error) { /* private mode */ }
+    });
+    fetch("/v2/api/models").then((r) => (r.ok ? r.json() : { models: [] })).then((data) => {
+      const saved = remembered();
+      let chosen = null;
+      for (const option of data.models) {
+        modelLabels[option.id] = option.label;
+        const el = document.createElement("option");
+        el.value = option.id;
+        el.textContent = option.label;
+        el.title = option.description;
+        picker.appendChild(el);
+        if (option.id === saved || (!chosen && option.default)) chosen = option.id;
+      }
+      if (saved && modelLabels[saved]) chosen = saved;
+      if (chosen) picker.value = chosen;
+      const current = data.models.find((o) => o.id === picker.value);
+      if (current) picker.title = current.description;
+    }).catch(() => { picker.closest(".picker").hidden = true; });
+    picker.addEventListener("change", () => {
+      const current = picker.options[picker.selectedIndex];
+      if (current) picker.title = current.title;
+    });
+
     for (const prompt of document.querySelectorAll(".prompt")) {
       prompt.addEventListener("click", () => send(prompt.dataset.prompt));
     }

@@ -35,7 +35,8 @@ def create_app(
 ) -> FastAPI:
     """Build the app. Fails (and so the container fails to start) on invalid agent config.
 
-    `llm`, `agent_config`, `prompts` and `servers` (name -> server factory) are for tests;
+    `llm` (used for every model option), `agent_config`, `prompts` and `servers` (name ->
+    server factory) are for tests;
     production reads them from app/config/agent.yaml, app/prompts/chat/ and app/mcp_servers.
     """
     settings = settings or load_settings()
@@ -47,8 +48,13 @@ def create_app(
         if unknown:
             raise ConfigError(f"unknown MCP servers in agent config: {unknown}")
         servers = {name: REGISTRY[name] for name in config.servers}
+    llms: dict[str, Llm | None] = {option.id: llm for option in config.models}
     if llm is None and settings.openai_api_key:
-        llm = OpenAiLlm(AsyncOpenAI(api_key=settings.openai_api_key), config.model)
+        client = AsyncOpenAI(api_key=settings.openai_api_key)
+        llms = {
+            option.id: OpenAiLlm(client, option.model, option.reasoning_effort)
+            for option in config.models
+        }
 
     # No generated docs in deployed environments: nothing to expose yet, and less to keep public.
     show_docs = settings.environment in ("local", "ci")
@@ -92,7 +98,7 @@ def create_app(
     app.include_router(
         build_router(
             ChatService(
-                llm=llm,
+                llms=llms,
                 config=config,
                 prompts=prompts or load_prompts(),
                 servers=servers,

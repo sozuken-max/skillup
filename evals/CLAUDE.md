@@ -13,3 +13,5 @@ Evals measure LLM behaviour that unit tests can't (relevance, extraction quality
 - SQL suites (REQ-002) run the real agent and jobs_bq server against a synthetic jobs table in
   DuckDB (`jobs_fixture.py`), not BigQuery. Their datasets are generated: change
   `build_sql_datasets.py`, run `uv run python -m evals.build_sql_datasets`, commit both.
+- Evals score the default model option. Set `EVAL_MODEL=<option id>` (from `app/config/agent.yaml`)
+  to evaluate another option, e.g. `EVAL_MODEL=deep uv run python -m evals.run sql_answers`.

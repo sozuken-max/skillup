@@ -1,7 +1,7 @@
 ---
 id: REQ-005
 title: Answers stream word by word, in a workspace-style chat page
-status: draft        # draft | approved | deprecated
+status: approved       # draft | approved | deprecated
 owner: "@sozuken-max"
 issue: 21            # GitHub issue number that tracks the work
 ---

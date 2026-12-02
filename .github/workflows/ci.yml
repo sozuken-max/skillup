@@ -72,6 +72,11 @@ jobs:
       - name: Cost guardrails
         run: uv run python -m scripts.check_cost_guardrails
 
+      - name: OpenAI models still available (0 tokens)
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: uv run python -m scripts.check_openai_models
+
       - name: Dependency audit
         run: |
           mkdir -p reports

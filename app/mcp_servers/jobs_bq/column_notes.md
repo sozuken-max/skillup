@@ -28,6 +28,19 @@ Things the column list doesn't tell you. Edit this file to teach Mya about the t
 - `working_hours`, `other_requirements` and `shift_pattern` are always blank; `is_hide_salary` and
   `salary_type` are constant. Don't use them.
 
+## Getting good answers
+- Industry questions ("tech jobs", "finance jobs") filter on `categories`, not on words in the
+  title: `LOWER(categories) LIKE '%information technology%'`. A title containing "tech" can be a
+  legal or compliance role. If unsure which categories exist, query the distinct values first.
+- Monthly salaries above SGD 50,000 are almost always data errors or annual figures. Exclude
+  `salary_max > 50000` when ranking jobs or describing typical pay, and say you did.
+- When ranking titles or companies, only include those with at least 5 listings
+  (`HAVING COUNT(DISTINCT uuid) >= 5`), otherwise single unusual listings top the list. Report the
+  listing count next to each figure.
+- Titles are free text and often long ("Head of IT | Lead Architect | E-commerce"). For "which
+  roles" questions, group by a few clear keywords (for example "data engineer", "software
+  engineer") rather than by the raw title.
+
 ## Example queries
 Median monthly salary for data scientists:
 ```sql
@@ -54,5 +67,17 @@ FROM {table}, UNNEST(SPLIT(skills_pipe, '|')) AS skill
 WHERE LOWER(title) LIKE '%data analyst%'
 GROUP BY skill
 ORDER BY listings DESC
+LIMIT 10
+```
+
+Top-paying tech roles, ignoring outliers and one-off listings:
+```sql
+SELECT title, COUNT(DISTINCT uuid) AS listings,
+  APPROX_QUANTILES((salary_min + salary_max) / 2, 2)[OFFSET(1)] AS median_salary
+FROM {table}
+WHERE LOWER(categories) LIKE '%information technology%' AND salary_max <= 50000
+GROUP BY title
+HAVING COUNT(DISTINCT uuid) >= 5
+ORDER BY median_salary DESC
 LIMIT 10
 ```
