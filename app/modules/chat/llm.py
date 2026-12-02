@@ -100,3 +100,117 @@ class OpenAiLlm:
             cached_input_tokens=cached_tokens,
             reasoning_tokens=reasoning_tokens,
         )
+
+
+class LlmStreamFailed(RuntimeError):
+    """The model API reported a failure mid-stream. `code` is the API's error code label."""
+
+    def __init__(self, code: str) -> None:
+        super().__init__(code)
+        self.code = code
+
+
+def to_responses_input(messages: list[dict[str, Any]]) -> tuple[str, list[dict[str, Any]]]:
+    """Chat-style messages (what the agent keeps) as Responses API instructions and input items.
+
+    Tool calls and their results become function_call / function_call_output items. Items carry
+    no ids from earlier responses, so no stored state or reasoning items are needed (store=False).
+    """
+    instructions: list[str] = []
+    items: list[dict[str, Any]] = []
+    for message in messages:
+        role = message["role"]
+        if role == "system":
+            instructions.append(str(message["content"]))
+        elif role == "tool":
+            items.append(
+                {
+                    "type": "function_call_output",
+                    "call_id": message["tool_call_id"],
+                    "output": str(message["content"]),
+                }
+            )
+        else:
+            if message.get("content"):
+                items.append({"role": role, "content": str(message["content"])})
+            for call in cast(list[dict[str, Any]], message.get("tool_calls") or []):
+                items.append(
+                    {
+                        "type": "function_call",
+                        "call_id": call["id"],
+                        "name": call["function"]["name"],
+                        "arguments": call["function"]["arguments"],
+                    }
+                )
+    return "\n\n".join(instructions), items
+
+
+class OpenAiResponsesLlm:
+    """Streamed Responses API with function calling, for options that reason: OpenAI's Chat
+    Completions rejects `reasoning_effort` together with tools for these models (REQ-006).
+    `client` is an `openai.AsyncOpenAI`. Nothing is stored at OpenAI (store=False)."""
+
+    def __init__(self, client: Any, model: str, reasoning_effort: str | None = None) -> None:
+        self._client = client
+        self.model = model
+        self.reasoning_effort = reasoning_effort
+
+    async def stream(
+        self, messages: list[dict[str, Any]], tools: list[dict[str, Any]], max_output_tokens: int
+    ) -> AsyncIterator[TextDelta | LlmReply]:
+        instructions, items = to_responses_input(messages)
+        request: dict[str, Any] = {
+            "model": self.model,
+            "instructions": instructions,
+            "input": items,
+            "max_output_tokens": max_output_tokens,
+            "stream": True,
+            "store": False,
+        }
+        if tools:
+            request["tools"] = [
+                {
+                    "type": "function",
+                    "name": tool["function"]["name"],
+                    "description": tool["function"].get("description", ""),
+                    "parameters": tool["function"]["parameters"],
+                }
+                for tool in tools
+            ]
+        if self.reasoning_effort is not None:
+            request["reasoning"] = {"effort": self.reasoning_effort}
+        events = await self._client.responses.create(**request)
+        text: list[str] = []
+        calls: list[ToolCall] = []
+        usage: Any = None
+        async for event in events:
+            kind = event.type
+            if kind == "response.output_text.delta":
+                text.append(event.delta)
+                yield TextDelta(event.delta)
+            elif kind == "response.output_item.done" and event.item.type == "function_call":
+                item = event.item
+                calls.append(ToolCall(id=item.call_id, name=item.name, arguments=item.arguments))
+            elif kind in ("response.completed", "response.incomplete"):
+                usage = event.response.usage  # incomplete: output-token cap reached
+            elif kind in ("response.failed", "error"):
+                error = getattr(getattr(event, "response", None), "error", None) or event
+                raise LlmStreamFailed(str(getattr(error, "code", None) or kind))
+        input_details = getattr(usage, "input_tokens_details", None)
+        output_details = getattr(usage, "output_tokens_details", None)
+        yield LlmReply(
+            text="".join(text),
+            tool_calls=tuple(calls),
+            input_tokens=int(getattr(usage, "input_tokens", 0) or 0),
+            output_tokens=int(getattr(usage, "output_tokens", 0) or 0),
+            cached_input_tokens=int(getattr(input_details, "cached_tokens", 0) or 0),
+            reasoning_tokens=int(getattr(output_details, "reasoning_tokens", 0) or 0),
+        )
+
+
+def build_llm(client: Any, model: str, reasoning_effort: str | None) -> Llm:
+    """The right wrapper for a model option: Responses API when it reasons (Chat Completions
+    rejects reasoning with tools for current models), Chat Completions otherwise."""
+    if reasoning_effort not in (None, "none"):
+        return OpenAiResponsesLlm(client, model, reasoning_effort)
+    return OpenAiLlm(client, model, reasoning_effort)

@@ -16,7 +16,7 @@ from app.core.mcp import ServerLike
 from app.mcp_servers import REGISTRY
 from app.modules.chat.api import ChatService, build_router
 from app.modules.chat.config import AgentConfig, ConfigError, load_agent_config
-from app.modules.chat.llm import Llm, OpenAiLlm
+from app.modules.chat.llm import Llm, build_llm
 from app.modules.chat.prompts import Prompts, load_prompts
 from app.modules.chat.ratelimit import RateLimiter
 
@@ -52,7 +52,7 @@ def create_app(
     if llm is None and settings.openai_api_key:
         client = AsyncOpenAI(api_key=settings.openai_api_key)
         llms = {
-            option.id: OpenAiLlm(client, option.model, option.reasoning_effort)
+            option.id: build_llm(client, option.model, option.reasoning_effort)
             for option in config.models
         }
 

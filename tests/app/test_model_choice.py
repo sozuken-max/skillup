@@ -77,11 +77,11 @@ def test_unknown_options_get_422_without_an_llm_call(model: str) -> None:
 def test_each_option_gets_its_own_openai_client(monkeypatch: pytest.MonkeyPatch) -> None:
     built: list[tuple[str, str | None]] = []
 
-    class Recording:
-        def __init__(self, client: Any, model: str, reasoning_effort: str | None = None) -> None:
-            built.append((model, reasoning_effort))
+    def recording(client: Any, model: str, reasoning_effort: str | None) -> Any:
+        built.append((model, reasoning_effort))
+        return None
 
-    monkeypatch.setattr(app_main, "OpenAiLlm", Recording)
+    monkeypatch.setattr(app_main, "build_llm", recording)
     create_app(Settings(environment="ci", version="t", openai_api_key="sk-test"), servers={})
     assert built == [("gpt-6-luna", "none"), ("gpt-5.6-luna", "medium"), ("gpt-6.2-sol", "low")]
 

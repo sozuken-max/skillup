@@ -21,8 +21,12 @@ are published as fixed snapshot IDs without dates (`gpt-6.2-sol`); and the pinne
   OpenAI publishes one, otherwise the model ID OpenAI lists as its own (only) snapshot. Never a
   family alias such as `gpt-5.6` that OpenAI documents as routing to another model.
 - **Starting options:** Fast (GPT-6 Luna, no reasoning, default), Reasoning (GPT-5.6 Luna) and
-  Deep reasoning (GPT-6.2 Sol, low effort). GPT-6 Luna reasons only through the Responses API
-  when calling tools, so it runs here with reasoning off.
+  Deep reasoning (GPT-6.2 Sol, low effort).
+- **Two OpenAI APIs.** Chat Completions rejects a reasoning effort together with tools for current
+  models (found in production: HTTP 400 on `reasoning_effort`). Options that reason use the
+  Responses API with `store: false`; Fast (reasoning off) stays on Chat Completions. Both sit
+  behind the same wrapper interface. A real-request smoke test in CI, run only when model
+  settings or the wrapper change, catches this class of error before it ships.
 - **Shared limits.** The per-run limits (time, calls, tokens, cost) apply to every option; the
   default cost limit per run rises from $0.02 to $0.06 so reasoning runs can finish.
 - **Retirement check.** CI checks with zero tokens that every configured model is still
