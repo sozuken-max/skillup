@@ -1,7 +1,7 @@
 # Cost register
 
 Every resource the project uses, its free limit and how we stay inside it (ADR-0007).
-Free limits change; re-check them when adding a row. Last checked: 2026-10-25.
+Free limits change; re-check them when adding a row. Last checked: 2026-12-20.
 
 | Resource | Free limit | How we stay inside it | Alert |
 |---|---|---|---|
@@ -9,6 +9,7 @@ Free limits change; re-check them when adding a row. Last checked: 2026-10-25.
 | Cloud Build (manual `--source` deploys, ADR-0012) | Free monthly build-minutes; check the pricing page | A few deploys a month, each a few minutes | Billing budget |
 | Cloud Storage (`--source` upload bucket) | 5 GB-months in US regions only; the asia-southeast1 bucket bills a few cents at most | Source uploads are small; delete old ones if it grows | Billing budget |
 | BigQuery (jobs queries, v1 + v2) | 1 TB queries and 10 GB storage per month | Per-query 1 GB and per-run 3 GB caps (REQ-002); 30 GB/day project quota shared with v1 | Billing budget |
+| BigQuery built-in embedding model (`embeddinggemma-300m`, REQ-004) | No separate price published; not free. No Vertex AI charge (nothing is sent to Vertex AI). Background embedding jobs (job IDs start `gc_`) are billed to the project as DML under on-demand pricing; query-side embedding runs in each search | Manual refresh only, and the `MERGE` updates only changed rows, so listings are embedded again only when they change. Each search reads about rows × 768 × 8 bytes (≈553 MB at 90,000 rows), capped at 1 GB per query and 2 GB per run, inside the shared 30 GB/day quota. Cost of the first full embedding to be measured and recorded here; monthly cap still open | Billing budget |
 | Artifact Registry | 0.5 GB storage | Cleanup policy keeps the 5 newest images and deletes untagged ones after 7 days | Billing budget |
 | Secret Manager | 6 active secret versions, 10,000 accesses per month | About 3 secrets; destroy old versions after rotating | Billing budget |
 | Cloud Storage (Terraform state) | 5 GB-months in `us-east1`, `us-west1`, `us-central1` | State bucket in `us-central1`, a few KB | Billing budget |
