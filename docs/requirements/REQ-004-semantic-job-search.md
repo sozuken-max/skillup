@@ -20,11 +20,12 @@ How the pieces fit, so the criteria below read in context:
   `company` (`COALESCE(NULLIF(hiring_company_name, ''), employer_name)`, as in the jobs_bq column
   notes), `salary_min`, `salary_max`, `search_text` and `embedding`. The jobs table is never
   altered, because v1 (`bq-model`) reads its schema into its prompt (ADR-0011).
-- **`search_text`** is built in the `MERGE` as `title`, then `company`, then `Skills: ` and
-  `skills_pipe` with `|` turned into `, `, then the start of `description_text`, the whole cut to
+- **`search_text`** is built in the `MERGE` as `title`, then `Skills: ` and `skills_pipe` with
+  `|` turned into `, `, then the start of `description_text`, the whole cut to
   6,000 characters. The model reads at most 2,048 tokens and cuts the rest; 6,000 characters of
   English is about 1,500 tokens, which leaves room for long words and non-English text. The
-  short fields come first so the cut only ever removes the end of the description.
+  short fields come first so the cut only ever removes the end of the description. `company` is
+  not embedded: it is a filter column only (AC-2).
 - **`embedding`** is an autonomous embedding column, which BigQuery fills and keeps in sync in
   background jobs:
   `embedding STRUCT<result ARRAY<FLOAT64>, status STRING> GENERATED ALWAYS AS
@@ -113,7 +114,7 @@ Set up by hand with `docs/runbook.md` (ADR-0012), checked at deploy time, not by
 ## Open questions
 Settled by the owner: model (`embeddinggemma-300m` through autonomous embedding generation),
 search function (`AI.SEARCH`), no vector index below about 1M rows, embedded text (title,
-company, skills, description), manual refresh with no schedule.
+skills, description; company is a filter, not embedded), manual refresh with no schedule.
 
 Still open:
 1. **Row count.** The owner reports about 90,000 rows (400 MB as Parquet). Confirm the number of
